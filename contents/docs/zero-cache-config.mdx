@@ -1006,6 +1006,8 @@ default: `checkpointThresholdMB * 256`
 
 A public key in JWK format used to verify JWTs. Only one of jwk, jwksUrl and secret may be set.
 
+Any signature algorithm supported by [jose](https://github.com/panva/jose) may be used, including the post-quantum ML-DSA-65 (`kty: "AKP"`). Node prints an experimental-feature warning the first time an ML-DSA key is used.
+
 flag: `--auth-jwk`<br/>
 env: `ZERO_AUTH_JWK`<br/>
 

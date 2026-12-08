@@ -75,7 +75,7 @@
     "eslint": "^9",
     "eslint-config-next": "^15.4.6",
     "oxlint": "^1.32.0",
-    "oxlint-tsgolint": "^0.8.3",
+    "oxlint-tsgolint": "^0.22.1",
     "postcss": "^8",
     "prettier": "^3.7.4",
     "react-highlight": "^0.15.0",

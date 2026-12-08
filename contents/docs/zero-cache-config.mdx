@@ -156,13 +156,6 @@ flag: `--auto-reset`<br/>
 env: `ZERO_AUTO_RESET`<br/>
 default: `true`
 
-### Change DB
-
-The Postgres database used to store recent replication log entries, in order to sync multiple view-syncers without requiring multiple replication slots on the upstream database. If unspecified, the upstream-db will be used.
-
-flag: `--change-db`<br/>
-env: `ZERO_CHANGE_DB`<br/>
-
 ### Change Streamer Back Pressure Limit Heap Proportion
 
 The percentage of `--max-old-space-size` to use as a buffer for absorbing replication stream spikes. When the estimated amount of queued data exceeds this threshold, back pressure is applied to the replication stream, delaying downstream sync as a result.
@@ -230,10 +223,26 @@ default: `15000`
 
 ### Change Streamer URI
 
-When set, connects to the change-streamer at the given URI. In a multi-node setup, this should be specified in view-syncer options, pointing to the replication-manager URI, which runs a change-streamer on port 4849.
+The replication endpoint for a view-syncer. Set this on every view-syncer in a multi-node deployment. Use the replication-manager's URI, or a private load balancer that supports WebSockets and routes to healthy replication-managers. The default change-streamer port is 4849.
+
+Automatic discovery (`ZERO_CHANGE_STREAMER_MODE=discover`) is deprecated and is rejected when [high-availability replication](#upstream-pg-high-availability-replication) is enabled.
 
 flag: `--change-streamer-uri`<br/>
 env: `ZERO_CHANGE_STREAMER_URI`<br/>
+
+### Change TLS CA
+
+Extra CA certificates to trust for the legacy change database, supplied as a PEM file path or PEM text. This enables certificate and hostname verification unless the URL explicitly disables it. See [database TLS](/docs/connecting-to-postgres#tls).
+
+flag: `--change-tls-ca`<br/>
+env: `ZERO_CHANGE_TLS_CA`<br/>
+
+### Change TLS Servername
+
+The hostname to verify and send as SNI when connecting to the legacy change database. Use the database's certificate hostname when connecting through a proxy or tunnel that passes TLS through. See [database TLS](/docs/connecting-to-postgres#tls).
+
+flag: `--change-tls-servername`<br/>
+env: `ZERO_CHANGE_TLS_SERVERNAME`<br/>
 
 ### CVR DB
 
@@ -277,6 +286,36 @@ Note that this number must allow for at least one connection per sync worker, or
 flag: `--cvr-max-conns`<br/>
 env: `ZERO_CVR_MAX_CONNS`<br/>
 default: `30`
+
+### CVR TLS CA
+
+Extra CA certificates to trust for the CVR database, supplied as a PEM file path or PEM text. This enables certificate and hostname verification unless the URL explicitly disables it. Connections to the same host and port share their TLS settings. See [database TLS](/docs/connecting-to-postgres#tls).
+
+flag: `--cvr-tls-ca`<br/>
+env: `ZERO_CVR_TLS_CA`<br/>
+
+### CVR TLS Servername
+
+The hostname to verify and send as SNI when connecting to the CVR database. Use the database's certificate hostname when connecting through a proxy or tunnel that passes TLS through. See [database TLS](/docs/connecting-to-postgres#tls).
+
+flag: `--cvr-tls-servername`<br/>
+env: `ZERO_CVR_TLS_SERVERNAME`<br/>
+
+### DB TLS Verify
+
+Controls automatic certificate verification for the upstream, CVR, and legacy change databases:
+
+- `enforce`: verify the certificate and hostname for known hosted Postgres providers, and log certificate checks at startup.
+- `log`: keep the URL's connection behavior and log certificate checks at startup.
+- `off`: keep the URL's connection behavior and skip startup certificate checks.
+
+Explicit verification settings still apply in every mode. A URL with `sslmode=verify-full` or `verify-ca`, or a configured TLS CA or server name, requires verification. `sslmode=no-verify` and `sslmode=disable` override verification.
+
+See [database TLS](/docs/connecting-to-postgres#tls) for the provider list and configuration examples.
+
+flag: `--db-tls-verify`<br/>
+env: `ZERO_DB_TLS_VERIFY`<br/>
+default: `enforce`
 
 ### Enable Heapz
 
@@ -345,11 +384,11 @@ default: `false`
 
 ### Litestream Backup URL
 
-The location of the litestream backup, usually an s3:// URL. This is only consulted by the replication-manager. view-syncers receive this information from the replication-manager.
+The backup location, usually an `s3://` URL. Set it on each replication-manager; view-syncers receive the location from the manager.
 
-In multi-node deployments, this is required on the replication-manager so view-syncers can reserve snapshots; in single-node deployments it is optional.
+This is required in multi-node deployments so view-syncers can restore a snapshot. It is optional in single-node deployments.
 
-With Litestream v5 backups (the default), configure this as a folder URL ending in `/`, for example `s3://acme-zero-backups/v1/`. Zero resolves each replica-specific backup path relative to this URL; without the trailing slash, URL resolution replaces the final path segment instead of nesting the replica backup under it.
+With Litestream v5 backups (the default), use the same folder URL on all replication-managers and end it with `/`, for example `s3://acme-zero-backups/v1/`. Each manager writes to its own subfolder. Without the trailing slash, backups are placed alongside `v1` rather than inside it.
 
 flag: `--litestream-backup-url`<br/>
 env: `ZERO_LITESTREAM_BACKUP_URL`<br/>
@@ -401,14 +440,27 @@ env: `ZERO_LITESTREAM_EXECUTABLE`<br/>
 
 ### Litestream V5 Executable
 
-Path to the official Litestream v0.5.x executable used for v5 restores and backups. Litestream v0.5.8 and later can restore both legacy WAL backups and LTX backups, choosing the format with the latest data. When a backup URL is configured and `ZERO_LITESTREAM_RESTORE_USING_V5` or `ZERO_LITESTREAM_BACKUP_USING_V5` is enabled (both are by default), this executable is required. The official Zero Docker image includes Rocicorp's Litestream build `0.5.18-zero.16`. Restores fork the source backup with `litestream restore -fork-to-url`, so a custom executable must support that flag.
+Path to the Litestream v0.5.x executable used for backups and restores. It is required when a backup URL is configured and either v5 option is enabled. The official Zero Docker image includes Rocicorp's compatible build.
+
+A custom executable must support `litestream restore -fork-to-url`. Litestream v0.5.8 and later can read both legacy WAL and LTX backups, choosing the format with the latest data.
 
 flag: `--litestream-executable-v5`<br/>
 env: `ZERO_LITESTREAM_EXECUTABLE_V5`<br/>
 
 ### Litestream Restore Using V5
 
-Use `ZERO_LITESTREAM_EXECUTABLE_V5` for restores. Set this to `false` to force legacy restore behavior. Because v5 backups require v5 restore, running without a v5 executable when a backup URL is configured requires setting both this option and `ZERO_LITESTREAM_BACKUP_USING_V5` to `false`.
+Use `ZERO_LITESTREAM_EXECUTABLE_V5` for restores. [High-availability replication](#upstream-pg-high-availability-replication) forces this on.
+
+To keep legacy backups and restores, set all four options before upgrading:
+
+```text
+ZERO_UPSTREAM_PG_HIGH_AVAILABILITY_REPLICATION=false
+ZERO_UPSTREAM_PG_REPLICATION_SLOT_PER_REPLICA=false
+ZERO_LITESTREAM_RESTORE_USING_V5=false
+ZERO_LITESTREAM_BACKUP_USING_V5=false
+```
+
+For a deployment that has already used HA replication, first follow the [rollback procedure](/docs/self-host#rolling-back-high-availability-replication).
 
 Litestream v0.5 cannot restore legacy backups encrypted with Age. Keep legacy restore enabled for those backups or migrate them before enabling v5 restore.
 
@@ -418,7 +470,9 @@ default: `true`
 
 ### Litestream Backup Using V5
 
-Write LTX backups with Litestream v0.5.x. Set this to `false` to write legacy WAL backups with Litestream v0.3.x instead. This requires `ZERO_LITESTREAM_RESTORE_USING_V5`, which is enabled by default.
+Write LTX backups with Litestream v0.5.x. This requires `ZERO_LITESTREAM_RESTORE_USING_V5`, which is enabled by default. [High-availability replication](#upstream-pg-high-availability-replication) forces both options on.
+
+To write legacy WAL backups with Litestream v0.3.x, disable high-availability replication and slot-per-replica, then set this option to `false`. Follow the [rollback procedure](/docs/self-host#rolling-back-high-availability-replication) before moving an existing HA deployment to legacy backups.
 
 Zero requests an incremental backup every `ZERO_LITESTREAM_INCREMENTAL_BACKUP_INTERVAL_SECONDS`, and acknowledges upstream changes only after a backup containing them has completed.
 
@@ -872,6 +926,24 @@ flag: `--upstream-max-conns`<br/>
 env: `ZERO_UPSTREAM_MAX_CONNS`<br/>
 default: `20`
 
+### Upstream PG High Availability Replication
+
+Allow multiple replication-managers to run at once. Each uses its own Postgres replication slot and stores replication changes in SQLite. This mode does not use or maintain the Postgres [change DB](#change-db).
+
+This option forces the following settings to `true`, even if they are separately set to `false`:
+
+- `ZERO_UPSTREAM_PG_REPLICATION_SLOT_PER_REPLICA`
+- `ZERO_LITESTREAM_RESTORE_USING_V5`
+- `ZERO_LITESTREAM_BACKUP_USING_V5`
+
+When backups are configured, supply a [Litestream v5 executable](#litestream-v5-executable); the official Zero image includes it. Set [`ZERO_CHANGE_STREAMER_URI`](#change-streamer-uri) on view-syncers. Automatic discovery is not supported in this mode.
+
+To return to legacy replication, set this to `false` and keep slot-per-replica and v5 backups enabled. Follow [Rolling Back High Availability Replication](/docs/self-host#rolling-back-high-availability-replication) to rebuild the Postgres change log from a backup.
+
+flag: `--upstream-pg-high-availability-replication`<br/>
+env: `ZERO_UPSTREAM_PG_HIGH_AVAILABILITY_REPLICATION`<br/>
+default: `true`
+
 ### Upstream PG Replication Slot Failover
 
 For upstream PostgreSQL 17 and later, create replication slots with the `failover` parameter set to `true` to enable slot synchronization and failover. Additional Postgres-level configuration is required when enabling this option. This option has no effect for PostgreSQL versions before 17.
@@ -884,13 +956,13 @@ default: `false`
 
 ### Upstream PG Replication Slot Per Replica
 
-Create a dedicated replication slot for each replication-manager, instead of having a new replication-manager take over the slot of the one it replaces.
+Give each replication-manager its own replication slot.
 
-A new replication-manager restores its replica from the backup, creates its own slot, and catches up while the previous replication-manager keeps serving. It takes over once it has caught up. Expect one slot per running replication-manager in Postgres, each holding WAL until it is consumed.
+A replacement manager restores a backup and catches up while the existing manager keeps serving. Allow one slot per running manager, including replacements. Each slot retains WAL until it is consumed or the slot is dropped. Zero automatically drops slots left by managers that are no longer running.
 
-This requires [Litestream v5 backups](#litestream-backup-using-v5). The backup and the change DB stay compatible with a shared slot, so setting this to `false` does not cause a resync.
+When backups are configured, this requires [Litestream v5 backups](#litestream-backup-using-v5). [High-availability replication](#upstream-pg-high-availability-replication) forces slot-per-replica on.
 
-This is the first step towards a high-availability mode in which several replication-managers run at the same time. Running more than one replication-manager is not supported yet.
+In legacy mode, one replication-manager takes over from the previous one after catching up. Its backup and Postgres change DB remain compatible with the shared-slot mode. Follow the [HA rollback procedure](/docs/self-host#rolling-back-high-availability-replication) before disabling slot-per-replica on a deployment that has run in HA mode.
 
 flag: `--upstream-pg-replication-slot-per-replica`<br/>
 env: `ZERO_UPSTREAM_PG_REPLICATION_SLOT_PER_REPLICA`<br/>
@@ -906,6 +978,24 @@ See [WAL Sender Timeout](/docs/connecting-to-postgres#wal-sender-timeout).
 
 flag: `--upstream-pg-stream-inbound-timeout-ms`<br/>
 env: `ZERO_UPSTREAM_PG_STREAM_INBOUND_TIMEOUT_MS`<br/>
+
+### Upstream TLS CA
+
+Extra CA certificates to trust for the upstream database, supplied as a PEM file path or PEM text. Zero adds these to Node's default CAs and any known provider's CAs.
+
+Setting this enables certificate and hostname verification unless the URL uses `sslmode=no-verify` or `sslmode=disable`. Connections to the same host and port share their TLS settings. See [database TLS](/docs/connecting-to-postgres#tls).
+
+flag: `--upstream-tls-ca`<br/>
+env: `ZERO_UPSTREAM_TLS_CA`<br/>
+
+### Upstream TLS Servername
+
+The hostname to verify and send as SNI when connecting to the upstream database. Use the database's certificate hostname when connecting through a proxy or tunnel that passes TLS through.
+
+Setting this enables verification unless the URL uses `sslmode=no-verify` or `sslmode=disable`. See [database TLS](/docs/connecting-to-postgres#tls).
+
+flag: `--upstream-tls-servername`<br/>
+env: `ZERO_UPSTREAM_TLS_SERVERNAME`<br/>
 
 ### View Syncer Hydration Budget (ms)
 
@@ -964,6 +1054,15 @@ default: `10`
 
 ## Deprecated Flags
 
+### Change DB
+
+The Postgres database used to store recent replication changes in legacy replication mode. Defaults to the upstream database.
+
+[High-availability replication](#upstream-pg-high-availability-replication), enabled by default, stores changes in SQLite instead. Keep the old database configuration and access available if you need to [roll back to legacy replication](/docs/self-host#rolling-back-high-availability-replication).
+
+flag: `--change-db`<br/>
+env: `ZERO_CHANGE_DB`<br/>
+
 ### Change Max Connections
 
 `ZERO_CHANGE_MAX_CONNS` is deprecated and no longer controls change database connection usage. Size the database or pooler as described under [Change DB](#change-db).
@@ -977,20 +1076,52 @@ env: `ZERO_CHANGE_MAX_CONNS`<br/>
 
 The mode for running or connecting to the change-streamer:
 
-- `dedicated`: runs the change-streamer and shuts down when another
-  change-streamer takes over the replication slot. This is appropriate in a
-  single-node configuration, or for the replication-manager in a
-  multi-node configuration.
+- `dedicated`: runs the change-streamer. In legacy replication mode, it shuts
+  down when another change-streamer takes over its slot.
 - `discover`: connects to the change-streamer as internally advertised in the
-  change-db. This is appropriate for the view-syncers in a multi-node setup.
-  This may not work in all networking configurations (e.g., some private
-  networking or port forwarding setups).
+  change DB. This is only supported with high-availability replication
+  disabled, and may not work with private networking or port forwarding.
 
 This option is ignored if `ZERO_CHANGE_STREAMER_URI` is set.
 
 flag: `--change-streamer-mode`<br/>
 env: `ZERO_CHANGE_STREAMER_MODE`<br/>
 default: `dedicated`
+
+### Change Streamer PG Change Log Enabled
+
+`ZERO_CHANGE_STREAMER_PG_CHANGE_LOG_ENABLED` is deprecated and no longer supported. Remove it from your configuration.
+
+flag: `--change-streamer-pg-change-log-enabled`<br/>
+env: `ZERO_CHANGE_STREAMER_PG_CHANGE_LOG_ENABLED`<br/>
+
+### Change Streamer SQLite Change Log Mode
+
+`ZERO_CHANGE_STREAMER_SQLITE_CHANGE_LOG_MODE` is deprecated and no longer supported. Use [`ZERO_UPSTREAM_PG_HIGH_AVAILABILITY_REPLICATION`](#upstream-pg-high-availability-replication) instead.
+
+flag: `--change-streamer-sqlite-change-log-mode`<br/>
+env: `ZERO_CHANGE_STREAMER_SQLITE_CHANGE_LOG_MODE`<br/>
+
+### Change Streamer SQLite Change Log Read Percent
+
+`ZERO_CHANGE_STREAMER_SQLITE_CHANGE_LOG_READ_PERCENT` is deprecated and no longer supported. Remove it from your configuration.
+
+flag: `--change-streamer-sqlite-change-log-read-percent`<br/>
+env: `ZERO_CHANGE_STREAMER_SQLITE_CHANGE_LOG_READ_PERCENT`<br/>
+
+### Change Streamer SQLite Change Log Cold Read Percent
+
+`ZERO_CHANGE_STREAMER_SQLITE_CHANGE_LOG_COLD_READ_PERCENT` is deprecated and no longer supported. Remove it from your configuration.
+
+flag: `--change-streamer-sqlite-change-log-cold-read-percent`<br/>
+env: `ZERO_CHANGE_STREAMER_SQLITE_CHANGE_LOG_COLD_READ_PERCENT`<br/>
+
+### Change Streamer SQLite Change Log Compare Percent
+
+`ZERO_CHANGE_STREAMER_SQLITE_CHANGE_LOG_COMPARE_PERCENT` is deprecated and no longer supported. Remove it from your configuration.
+
+flag: `--change-streamer-sqlite-change-log-compare-percent`<br/>
+env: `ZERO_CHANGE_STREAMER_SQLITE_CHANGE_LOG_COMPARE_PERCENT`<br/>
 
 ### Litestream Minimum Checkpoint Page Count
 

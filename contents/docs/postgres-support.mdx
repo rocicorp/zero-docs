@@ -10,6 +10,8 @@ Postgres has a massive feature set, and Zero supports a growing subset of it.
   - This can be followed by letters, numbers, underscores, and hyphens
   - Regex: `/^[A-Za-z_]+[A-Za-z0-9_-]*$/`
 - The column name `_0_version` is reserved for internal use
+- Table and index names cannot begin with `sqlite_`
+- Names that differ only in capitalization, such as `users` and `Users`, cannot be used together
 
 ## Object Types
 
@@ -164,7 +166,7 @@ Zero will sync arrays to the client, but there is no support for filtering or jo
 
 </Note>
 
-Other Postgres column types aren’t supported. They will be ignored when replicating (the synced data will be missing that column) and you will get a warning when `zero-cache` starts up.
+Other Postgres column types are not supported by the Zero client. The server replica may store them, but Zero leaves them out of client sync and logs a warning at startup.
 
 If your schema has a pg type not listed here, you can support it in Zero by using a trigger to map it to some type that Zero can support. For example if you have a [GIS polygon type](https://www.postgresql.org/docs/current/datatype-geometric.html#DATATYPE-POLYGON) in the column `my_poly polygon`, you can use a trigger to map it to a `my_poly_json json` column. You could either use another trigger to map in the reverse direction to support changes for writes, or you could use a [mutator](/docs/mutators) to write to the polygon type directly on the server.
 
@@ -175,6 +177,8 @@ Let us know if the lack of a particular column type is hindering your use of Zer
 Default values are allowed in the Postgres schema, but there currently is no way to use them from a Zero app.
 
 An `insert()` mutation requires all columns to be specified, except when columns are nullable (in which case, they default to null). Since there is no way to leave non-nullable columns off the insert on the client, there is no way for PG to apply the default. This is a known issue and will be fixed in the future.
+
+Adding a column with a default can require rereading the table. Zero backfills existing rows if the default loses precision or changes representation in the replica. This includes dates and some `numeric` and `real` defaults.
 
 ## IDs
 
@@ -195,9 +199,33 @@ If you want to have a short auto-incrementing numeric ID for UX reasons (i.e., a
 
 ## Primary Keys
 
-Each table synced with Zero must have either a primary key or at least one unique index. This is needed so that Zero can identify rows during sync, to distinguish between an edit and a remove/add.
+Each table synced to clients needs a primary key or unique index to identify its rows. All key columns must be published and use [supported types](#column-types). Multi-column primary and foreign keys are supported.
 
-Multi-column primary and foreign keys are supported.
+### Choosing a Key
+
+Prefer [client-generated string IDs](#ids). Numeric and time-based keys can lose precision when converted to Zero's replica format. If two different Postgres keys become equal in the replica, Zero can retain only one row.
+
+Not every Postgres unique index can identify rows in Zero:
+
+- **Partial unique indexes** cannot be used.
+- **Deferrable unique constraints** cannot be used unless they are primary keys.
+- **Unique indexes containing `numeric`, `time`, or `timetz`** cannot be used unless they are primary keys or replica identities. This also applies to arrays and domains over these types.
+
+Primary keys and replica identities must still remain unique after conversion.
+
+### Invalid Key Values
+
+Zero skips rows whose replica key contains `NaN`, `Infinity`, or `-Infinity` and logs a warning. This includes infinite dates and timestamps. Use finite values for rows that need to sync.
+
+### Generated Key Columns
+
+If a primary key contains an unpublished generated column, Zero uses `REPLICA IDENTITY FULL` to replicate the table. To sync that table to clients, provide another usable unique index whose columns are all published.
+
+## Partitioned Tables
+
+When a table is published through its partition root, attaching, detaching, or dropping a partition makes Zero rebuild the replicated parent table. This rereads the entire parent, including when you drop an old partition.
+
+Creating an empty partition does not require a rebuild. Truncating a partition with `publish_via_partition_root` is not reflected in the replica.
 
 ## Limiting Replication
 

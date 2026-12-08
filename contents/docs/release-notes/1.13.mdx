@@ -1,0 +1,98 @@
+---
+title: Zero 1.13
+description: High-Availability Replication
+---
+
+## Installation
+
+```bash
+npm install @rocicorp/zero@1.13
+```
+
+## Overview
+
+Zero 1.13 adds high-availability replication, automatic database certificate verification, and fixes for Postgres replication.
+
+## Features
+
+- [**High-availability replication:**](/docs/self-host#high-availability-replication) Multiple replication-managers can now serve view-syncers at the same time. During a deployment, a replacement manager can catch up while the others keep serving. If a manager fails, view-syncers can reconnect to another.
+- [**Database TLS verification:**](/docs/connecting-to-postgres#tls) Zero now verifies database certificates and hostnames automatically for known Postgres providers, including RDS, Supabase, and Neon. New configuration options support private certificates and connections through proxies.
+- [**API wait diagnostics:**](/docs/otel#zerosync) New metrics help distinguish sync delays caused by your API from other delays. Zero also logs API calls that take two seconds or more, including retries.
+- [**Replication diagnostics:**](/docs/otel#replication-logs) Slow SQLite operations now include their SQL in the logs. Zero also warns about slow replica writes and records when transactions arrive, making replication delays easier to investigate.
+
+## Fixes
+
+- [Empty `and()` and `or()` conditions could generate invalid SQL in server-side queries.](https://github.com/rocicorp/mono/pull/6743) (thanks [@connormharris](https://github.com/connormharris)!)
+- [Zero clients could fail to start in Hermes and older browsers without `Promise.withResolvers`.](https://github.com/rocicorp/mono/commit/9145ebbf9)
+- [Server mutators could write strings incorrectly in Postgres `json[]` and `jsonb[]` columns.](https://github.com/rocicorp/mono/commit/6d1965f6c)
+- Key columns named `__proto__` could break [replication](https://github.com/rocicorp/mono/commit/fd695c201) and [mutations](https://github.com/rocicorp/mono/commit/27742c12c).
+- [Floats, dates, timestamps, and JSON arrays could have different values after initial sync than after later updates.](https://github.com/rocicorp/mono/commit/269403b7b)
+- [Time-zone offsets containing seconds could be replicated incorrectly.](https://github.com/rocicorp/mono/commit/c5da605b2)
+- [Attaching, detaching, or dropping a partition could leave stale rows in the replica.](https://github.com/rocicorp/mono/commit/6854f0d3b)
+- [Schema changes using `CASCADE` could leave dropped columns in the replica.](https://github.com/rocicorp/mono/commit/13bbb0892)
+- [Changes to tables without published columns could fail replication.](https://github.com/rocicorp/mono/commit/bb3de17a1)
+- Large rows could use excessive memory during [replication](https://github.com/rocicorp/mono/commit/ef01ebe30) and [catch-up](https://github.com/rocicorp/mono/commit/864d24abf).
+- Replica startup could fail when [Postgres could not export a large snapshot](https://github.com/rocicorp/mono/commit/1d37712e2) or [the replica supplying its backup disappeared](https://github.com/rocicorp/mono/commit/d1bfa20cd).
+- Replication could stall during [long replica setup](https://github.com/rocicorp/mono/commit/e47f7fb07) or after [backfill errors](https://github.com/rocicorp/mono/commit/503b77725).
+- [Slow Postgres connections could time out too quickly.](https://github.com/rocicorp/mono/commit/df45e090a) Each address now has five seconds to connect instead of 250 ms, within the same 30-second overall timeout.
+- [New client groups could fail with CVR databases originally created by Zero 0.22–0.24.](https://github.com/rocicorp/mono/commit/2565a5686)
+- Clients could fail to recover after [losing their saved schema](https://github.com/rocicorp/mono/commit/e43a549cc) or [an error while refreshing queries](https://github.com/rocicorp/mono/commit/8d47977e4).
+- [Updated SQLite to fix commit failures and incorrect reads of `-2^63`.](https://github.com/rocicorp/mono/commit/7ce9487f1)
+- Updated [the `ws` dependency](https://github.com/rocicorp/mono/commit/8077eb5f0) and [Docker runtime dependencies](https://github.com/rocicorp/mono/commit/80d5de2f4) to patched versions.
+
+## Breaking Changes
+
+Upgrade replication-managers, then view-syncers, then API servers and clients. When rolling back, roll clients back before servers, and view-syncers before replication-managers.
+
+### Replication Defaults
+
+High-availability replication is enabled by default, even with a single manager. Each manager uses its own replication slot and SQLite change log instead of the shared Postgres change DB.
+
+Before upgrading a self-hosted deployment:
+
+- Set [`ZERO_CHANGE_STREAMER_URI`](/docs/zero-cache-config#change-streamer-uri) on view-syncers. HA mode does not support `ZERO_CHANGE_STREAMER_MODE=discover`.
+- If you use backups outside the official Docker image, configure a [compatible Litestream v5 executable](/docs/zero-cache-config#litestream-v5-executable). HA enables v5 backups, v5 restores, and slot-per-replica even when their individual flags are `false`.
+- Remove the [deprecated change-log flags](/docs/zero-cache-config#deprecated-flags) from your launch scripts.
+
+To keep the previous replication and backup behavior, apply the [legacy configuration](/docs/zero-cache-config#litestream-restore-using-v5) before upgrading.
+
+After running HA, returning to legacy replication requires rebuilding the Postgres change log from a backup. Keep access to the change DB, and leave slot-per-replica and v5 backups enabled during the transition. Follow the [rollback instructions](/docs/self-host#rolling-back-high-availability-replication) to avoid an unnecessary full resync.
+
+### Database Certificates
+
+Connections to [known provider hosts](/docs/connecting-to-postgres#tls) now verify certificates by default. This includes URLs with `sslmode=require`, `prefer`, `allow`, or no `sslmode`. Explicit `sslmode=no-verify` and `sslmode=disable` still take precedence.
+
+If verification fails, check the certificate and hostname. Private databases and proxies may need [CA or server-name settings](/docs/connecting-to-postgres#private-certificates-and-proxies).
+
+For a gradual rollout, set `ZERO_DB_TLS_VERIFY=log` to log certificate checks without the new automatic enforcement. Verification explicitly requested by your URL or TLS settings still applies.
+
+### Postgres Keys and Existing Data
+
+The corrected date, timestamp, and float encodings do not rewrite existing replica data. Non-key values are corrected on update or resync. **Rebuild the replica from Postgres** if its keys include:
+
+- Timestamps just before 1970 or dates in years 1–99 that were populated by replication.
+- `float4` keys, or timestamp keys affected by microsecond rounding during initial sync.
+- Composite primary keys where an unpublished generated column caused rows to merge.
+
+First let pending client mutations reach the server, then follow [Rebuilding from Postgres](/docs/debug/replication#rebuilding-from-postgres). Restoring the same backup will preserve the affected values.
+
+There are also changes to which keys Zero can use:
+
+- Non-primary deferrable unique constraints no longer provide a client key on a fresh replica. Existing replicas retain the old index until resynced.
+- Unique indexes containing `numeric`, `time`, or `timetz`, including arrays and domains over them, become non-unique on the replica unless they are the primary key or replica identity. Choose keys whose values stay distinct after conversion.
+- An unpublished generated primary-key column makes Zero use `REPLICA IDENTITY FULL`. The table still needs a usable unique index for client sync.
+- Rows with `NaN`, `Infinity`, or `-Infinity` in their replica key are skipped with a warning, including infinite dates and timestamps. Replace these keys with finite values. Existing rows can remain until updated, deleted, or resynced.
+
+See [Postgres key requirements](/docs/postgres-support#primary-keys) before changing keys or rebuilding a replica.
+
+### Schema Migrations
+
+Attaching, detaching, or dropping a partition now rereads the entire parent table to update the replica. Truncating a partition published through its root remains unsupported. See [partitioned tables](/docs/postgres-support#partitioned-tables).
+
+Adding a column can also reread existing rows when its default changes representation in the replica. This includes dates and some `numeric` and `real` defaults. Allow for this database load when planning migrations. See [column defaults](/docs/postgres-support#column-defaults).
+
+### JSON Aggregates and Arrays
+
+`min()` and `max()` over JSON paths now put strings before numbers. With values `10`, `20`, and `"30"`, the minimum is now `"30"` and the maximum is `20`. Strings use UTF-8 byte ordering on both client and server. Use consistently typed values when you need numeric results. See [JSON path aggregates](/docs/zql#json-path-aggregates).
+
+For Postgres `json[]` and `jsonb[]` columns, server-side `tx.mutate` now writes JavaScript `null` elements as JSON null rather than SQL NULL. Zero reads both as `null`, but SQL can distinguish them. Use [server-side SQL](/docs/mutators#dropping-down-to-raw-sql) if you need SQL NULL elements. This does not affect arrays inside JSON documents.

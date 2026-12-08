@@ -9,7 +9,21 @@ During development we all do strange things (unsafely changing schemas, removing
 - If you copied your setup from `hello-zero` or `hello-zero-solid`, you can also run `npm run dev:clean`
 - Otherwise you can run `rm zero.db*` to clear the contents of the replica.
 
-It is always safe to wipe the replica. Wiping will have no impact on your upstream database. Downstream zero-clients will get re-synced when they connect.
+Wiping the replica leaves your upstream application data intact. Clients resync when they connect. Let pending mutations reach the server first, because a reset can discard unsent client mutations.
+
+### Rebuilding from Postgres
+
+After you delete a local replica, Zero may restore it from a backup. To correct data that is also in the backup, rebuild from Postgres instead.
+
+With high-availability replication or slot-per-replica enabled:
+
+1. Let clients push pending mutations. Then stop all replication-managers and view-syncers for the app.
+2. Increase `ZERO_UPSTREAM_PG_REPLICATION_EPOCH` on every replication-manager. It defaults to `0`; use `1` for the first rebuild. Use the same integer on all managers, between `0` and `2147483647`.
+3. Give each process an empty local replica directory. You can move its old directory aside while it is stopped. Keep the same upstream database, app ID, publications, and backup folder.
+4. Start one replication-manager and wait until it is ready. The new epoch makes it skip old backups and copy the published tables from Postgres.
+5. Start the remaining managers with the same epoch, then start the view-syncers. Check the affected rows and test an update and a delete.
+
+Keep the new epoch in your configuration for future restarts and replacements. Rebuilding reads all published data and resyncs clients, so allow for the database load and downtime.
 
 ## Inspecting
 

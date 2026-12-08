@@ -6407,7 +6407,7 @@
     "title": "Zero 1.13",
     "searchTitle": "Zero 1.13",
     "url": "/docs/release-notes/1.13",
-    "content": "Installation npm install @rocicorp/zero@1.13 Overview Zero 1.13 adds high-availability replication, automatic database certificate verification, and fixes for Postgres replication. Features High-availability replication: Multiple replication-managers can now serve view-syncers at the same time. During a deployment, a replacement manager can catch up while the others keep serving. If a manager fails, view-syncers can reconnect to another. Database TLS verification: Zero now verifies database certificates and hostnames automatically for known Postgres providers, including RDS, Supabase, and Neon. New configuration options support private certificates and connections through proxies. API wait diagnostics: New metrics help distinguish sync delays caused by your API from other delays. Zero also logs API calls that take two seconds or more, including retries. Replication diagnostics: Slow SQLite operations now include their SQL in the logs. Zero also warns about slow replica writes and records when transactions arrive, making replication delays easier to investigate. Fixes Empty and() and or() conditions could generate invalid SQL in server-side queries. (thanks @connormharris!) Zero clients could fail to start in Hermes and older browsers without Promise.withResolvers. Server mutators could write strings incorrectly in Postgres json[] and jsonb[] columns. Key columns named __proto__ could break replication and mutations. Floats, dates, timestamps, and JSON arrays could have different values after initial sync than after later updates. Time-zone offsets containing seconds could be replicated incorrectly. Attaching, detaching, or dropping a partition could leave stale rows in the replica. Schema changes using CASCADE could leave dropped columns in the replica. Changes to tables without published columns could fail replication. Large rows could use excessive memory during replication and catch-up. Replica startup could fail when Postgres could not export a large snapshot or the replica supplying its backup disappeared. Replication could stall during long replica setup or after backfill errors. Slow Postgres connections could time out too quickly. Each address now has five seconds to connect instead of 250 ms, within the same 30-second overall timeout. New client groups could fail with CVR databases originally created by Zero 0.22–0.24. Clients could fail to recover after losing their saved schema or an error while refreshing queries. Updated SQLite to fix commit failures and incorrect reads of -2^63. Updated the ws dependency and Docker runtime dependencies to patched versions. Breaking Changes Upgrade replication-managers, then view-syncers, then API servers and clients. When rolling back, roll clients back before servers, and view-syncers before replication-managers. Replication Defaults High-availability replication is enabled by default, even with a single manager. Each manager uses its own replication slot and SQLite change log instead of the shared Postgres change DB. Before upgrading a self-hosted deployment: Set ZERO_CHANGE_STREAMER_URI on view-syncers. HA mode does not support ZERO_CHANGE_STREAMER_MODE=discover. If you use backups outside the official Docker image, configure a compatible Litestream v5 executable. HA enables v5 backups, v5 restores, and slot-per-replica even when their individual flags are false. Remove the deprecated change-log flags from your launch scripts. To keep the previous replication and backup behavior, apply the legacy configuration before upgrading. After running HA, returning to legacy replication requires rebuilding the Postgres change log from a backup. Keep access to the change DB, and leave slot-per-replica and v5 backups enabled during the transition. Follow the rollback instructions to avoid an unnecessary full resync. Database Certificates Connections to known provider hosts now verify certificates by default. This includes URLs with sslmode=require, prefer, allow, or no sslmode. Explicit sslmode=no-verify and sslmode=disable still take precedence. If verification fails, check the certificate and hostname. Private databases and proxies may need CA or server-name settings. For a gradual rollout, set ZERO_DB_TLS_VERIFY=log to log certificate checks without the new automatic enforcement. Verification explicitly requested by your URL or TLS settings still applies. Postgres Keys and Existing Data The corrected date, timestamp, and float encodings do not rewrite existing replica data. Non-key values are corrected on update or resync. Rebuild the replica from Postgres if its keys include: Timestamps just before 1970 or dates in years 1–99 that were populated by replication. float4 keys, or timestamp keys affected by microsecond rounding during initial sync. Composite primary keys where an unpublished generated column caused rows to merge. First let pending client mutations reach the server, then follow Rebuilding from Postgres. Restoring the same backup will preserve the affected values. There are also changes to which keys Zero can use: Non-primary deferrable unique constraints no longer provide a client key on a fresh replica. Existing replicas retain the old index until resynced. Unique indexes containing numeric, time, or timetz, including arrays and domains over them, become non-unique on the replica unless they are the primary key or replica identity. Choose keys whose values stay distinct after conversion. An unpublished generated primary-key column makes Zero use REPLICA IDENTITY FULL. The table still needs a usable unique index for client sync. Rows with NaN, Infinity, or -Infinity in their replica key are skipped with a warning, including infinite dates and timestamps. Replace these keys with finite values. Existing rows can remain until updated, deleted, or resynced. See Postgres key requirements before changing keys or rebuilding a replica. Schema Migrations Attaching, detaching, or dropping a partition now rereads the entire parent table to update the replica. Truncating a partition published through its root remains unsupported. See partitioned tables. Adding a column can also reread existing rows when its default changes representation in the replica. This includes dates and some numeric and real defaults. Allow for this database load when planning migrations. See column defaults. JSON Aggregates and Arrays min() and max() over JSON paths now put strings before numbers. With values 10, 20, and \"30\", the minimum is now \"30\" and the maximum is 20. Strings use UTF-8 byte ordering on both client and server. Use consistently typed values when you need numeric results. See JSON path aggregates. For Postgres json[] and jsonb[] columns, server-side tx.mutate now writes JavaScript null elements as JSON null rather than SQL NULL. Zero reads both as null, but SQL can distinguish them. Use server-side SQL if you need SQL NULL elements. This does not affect arrays inside JSON documents.",
+    "content": "Installation npm install @rocicorp/zero@1.13 Overview Zero 1.13 adds high-availability replication, automatic database certificate verification, and fixes for Postgres replication. Features High-availability replication: Multiple replication-managers can now serve view-syncers at the same time. During a deployment, a replacement manager can catch up while the others keep serving. If a manager fails, view-syncers can reconnect to another. Database TLS verification: Zero now verifies database certificates and hostnames automatically for known Postgres providers, including RDS, Supabase, and Neon. New configuration options support private certificates and connections through proxies. API wait diagnostics: New metrics help distinguish sync delays caused by your API from other delays. Zero also logs API calls that take two seconds or more, including retries. Replication diagnostics: Slow SQLite operations now include their SQL in the logs. Zero also warns about slow replica writes and records when transactions arrive, making replication delays easier to investigate. Performance Syncing Changes In a benchmark with 100 clients watching discussion threads and posts, Zero 1.13 reduced p95 sync latency by about 20% at 75 new posts per second. Fixes Empty and() and or() conditions could generate invalid SQL in server-side queries. (thanks @connormharris!) Zero clients could fail to start in Hermes and older browsers without Promise.withResolvers. Server mutators could write strings incorrectly in Postgres json[] and jsonb[] columns. Key columns named __proto__ could break replication and mutations. Floats, dates, timestamps, and JSON arrays could have different values after initial sync than after later updates. Time-zone offsets containing seconds could be replicated incorrectly. Attaching, detaching, or dropping a partition could leave stale rows in the replica. Schema changes using CASCADE could leave dropped columns in the replica. Changes to tables without published columns could fail replication. Large rows could use excessive memory during replication and catch-up. Replica startup could fail when Postgres could not export a large snapshot or the replica supplying its backup disappeared. Replication could stall during long replica setup or after backfill errors. Slow Postgres connections could time out too quickly. Each address now has five seconds to connect instead of 250 ms, within the same 30-second overall timeout. New client groups could fail with CVR databases originally created by Zero 0.22–0.24. Clients could fail to recover after losing their saved schema or an error while refreshing queries. Updated SQLite to fix commit failures and incorrect reads of -2^63. Updated the ws dependency and Docker runtime dependencies to patched versions. Breaking Changes Upgrade replication-managers, then view-syncers, then API servers and clients. When rolling back, roll clients back before servers, and view-syncers before replication-managers. Replication Defaults High-availability replication is enabled by default, even with a single manager. Each manager uses its own replication slot and SQLite change log instead of the shared Postgres change DB. Before upgrading a self-hosted deployment: Set ZERO_CHANGE_STREAMER_URI on view-syncers. HA mode does not support ZERO_CHANGE_STREAMER_MODE=discover. If you use backups outside the official Docker image, configure a compatible Litestream v5 executable. HA enables v5 backups, v5 restores, and slot-per-replica even when their individual flags are false. Remove the deprecated change-log flags from your launch scripts. To keep the previous replication and backup behavior, apply the legacy configuration before upgrading. After running HA, returning to legacy replication requires rebuilding the Postgres change log from a backup. Keep access to the change DB, and leave slot-per-replica and v5 backups enabled during the transition. Follow the rollback instructions to avoid an unnecessary full resync. Database Certificates Connections to known provider hosts now verify certificates by default. This includes URLs with sslmode=require, prefer, allow, or no sslmode. Explicit sslmode=no-verify and sslmode=disable still take precedence. If verification fails, check the certificate and hostname. Private databases and proxies may need CA or server-name settings. For a gradual rollout, set ZERO_DB_TLS_VERIFY=log to log certificate checks without the new automatic enforcement. Verification explicitly requested by your URL or TLS settings still applies. Postgres Keys and Existing Data The corrected date, timestamp, and float encodings do not rewrite existing replica data. Non-key values are corrected on update or resync. Rebuild the replica from Postgres if its keys include: Timestamps just before 1970 or dates in years 1–99 that were populated by replication. float4 keys, or timestamp keys affected by microsecond rounding during initial sync. Composite primary keys where an unpublished generated column caused rows to merge. First let pending client mutations reach the server, then follow Rebuilding from Postgres. Restoring the same backup will preserve the affected values. There are also changes to which keys Zero can use: Non-primary deferrable unique constraints no longer provide a client key on a fresh replica. Existing replicas retain the old index until resynced. Unique indexes containing numeric, time, or timetz, including arrays and domains over them, become non-unique on the replica unless they are the primary key or replica identity. Choose keys whose values stay distinct after conversion. An unpublished generated primary-key column makes Zero use REPLICA IDENTITY FULL. The table still needs a usable unique index for client sync. Rows with NaN, Infinity, or -Infinity in their replica key are skipped with a warning, including infinite dates and timestamps. Replace these keys with finite values. Existing rows can remain until updated, deleted, or resynced. See Postgres key requirements before changing keys or rebuilding a replica. Schema Migrations Attaching, detaching, or dropping a partition now rereads the entire parent table to update the replica. Truncating a partition published through its root remains unsupported. See partitioned tables. Adding a column can also reread existing rows when its default changes representation in the replica. This includes dates and some numeric and real defaults. Allow for this database load when planning migrations. See column defaults. JSON Aggregates and Arrays min() and max() over JSON paths now put strings before numbers. With values 10, 20, and \"30\", the minimum is now \"30\" and the maximum is 20. Strings use UTF-8 byte ordering on both client and server. Use consistently typed values when you need numeric results. See JSON path aggregates. For Postgres json[] and jsonb[] columns, server-side tx.mutate now writes JavaScript null elements as JSON null rather than SQL NULL. Zero reads both as null, but SQL can distinguish them. Use server-side SQL if you need SQL NULL elements. This does not affect arrays inside JSON documents.",
     "headings": [
       {
         "text": "Installation",
@@ -6420,6 +6420,14 @@
       {
         "text": "Features",
         "id": "features"
+      },
+      {
+        "text": "Performance",
+        "id": "performance"
+      },
+      {
+        "text": "Syncing Changes",
+        "id": "syncing-changes"
       },
       {
         "text": "Fixes",
@@ -6483,7 +6491,27 @@
     "kind": "section"
   },
   {
-    "id": "501-release-notes/1.13#fixes",
+    "id": "501-release-notes/1.13#performance",
+    "title": "Zero 1.13",
+    "searchTitle": "Performance",
+    "sectionTitle": "Performance",
+    "sectionId": "performance",
+    "url": "/docs/release-notes/1.13",
+    "content": "Syncing Changes In a benchmark with 100 clients watching discussion threads and posts, Zero 1.13 reduced p95 sync latency by about 20% at 75 new posts per second.",
+    "kind": "section"
+  },
+  {
+    "id": "502-release-notes/1.13#syncing-changes",
+    "title": "Zero 1.13",
+    "searchTitle": "Syncing Changes",
+    "sectionTitle": "Syncing Changes",
+    "sectionId": "syncing-changes",
+    "url": "/docs/release-notes/1.13",
+    "content": "In a benchmark with 100 clients watching discussion threads and posts, Zero 1.13 reduced p95 sync latency by about 20% at 75 new posts per second.",
+    "kind": "section"
+  },
+  {
+    "id": "503-release-notes/1.13#fixes",
     "title": "Zero 1.13",
     "searchTitle": "Fixes",
     "sectionTitle": "Fixes",
@@ -6493,7 +6521,7 @@
     "kind": "section"
   },
   {
-    "id": "502-release-notes/1.13#breaking-changes",
+    "id": "504-release-notes/1.13#breaking-changes",
     "title": "Zero 1.13",
     "searchTitle": "Breaking Changes",
     "sectionTitle": "Breaking Changes",
@@ -6503,7 +6531,7 @@
     "kind": "section"
   },
   {
-    "id": "503-release-notes/1.13#replication-defaults",
+    "id": "505-release-notes/1.13#replication-defaults",
     "title": "Zero 1.13",
     "searchTitle": "Replication Defaults",
     "sectionTitle": "Replication Defaults",
@@ -6513,7 +6541,7 @@
     "kind": "section"
   },
   {
-    "id": "504-release-notes/1.13#database-certificates",
+    "id": "506-release-notes/1.13#database-certificates",
     "title": "Zero 1.13",
     "searchTitle": "Database Certificates",
     "sectionTitle": "Database Certificates",
@@ -6523,7 +6551,7 @@
     "kind": "section"
   },
   {
-    "id": "505-release-notes/1.13#postgres-keys-and-existing-data",
+    "id": "507-release-notes/1.13#postgres-keys-and-existing-data",
     "title": "Zero 1.13",
     "searchTitle": "Postgres Keys and Existing Data",
     "sectionTitle": "Postgres Keys and Existing Data",
@@ -6533,7 +6561,7 @@
     "kind": "section"
   },
   {
-    "id": "506-release-notes/1.13#schema-migrations",
+    "id": "508-release-notes/1.13#schema-migrations",
     "title": "Zero 1.13",
     "searchTitle": "Schema Migrations",
     "sectionTitle": "Schema Migrations",
@@ -6543,7 +6571,7 @@
     "kind": "section"
   },
   {
-    "id": "507-release-notes/1.13#json-aggregates-and-arrays",
+    "id": "509-release-notes/1.13#json-aggregates-and-arrays",
     "title": "Zero 1.13",
     "searchTitle": "JSON Aggregates and Arrays",
     "sectionTitle": "JSON Aggregates and Arrays",
@@ -6583,7 +6611,7 @@
     "kind": "page"
   },
   {
-    "id": "508-release-notes/1.2#installation",
+    "id": "510-release-notes/1.2#installation",
     "title": "Zero 1.2",
     "searchTitle": "Installation",
     "sectionTitle": "Installation",
@@ -6593,7 +6621,7 @@
     "kind": "section"
   },
   {
-    "id": "509-release-notes/1.2#features",
+    "id": "511-release-notes/1.2#features",
     "title": "Zero 1.2",
     "searchTitle": "Features",
     "sectionTitle": "Features",
@@ -6603,7 +6631,7 @@
     "kind": "section"
   },
   {
-    "id": "510-release-notes/1.2#performance",
+    "id": "512-release-notes/1.2#performance",
     "title": "Zero 1.2",
     "searchTitle": "Performance",
     "sectionTitle": "Performance",
@@ -6613,7 +6641,7 @@
     "kind": "section"
   },
   {
-    "id": "511-release-notes/1.2#fixes",
+    "id": "513-release-notes/1.2#fixes",
     "title": "Zero 1.2",
     "searchTitle": "Fixes",
     "sectionTitle": "Fixes",
@@ -6623,7 +6651,7 @@
     "kind": "section"
   },
   {
-    "id": "512-release-notes/1.2#breaking-changes",
+    "id": "514-release-notes/1.2#breaking-changes",
     "title": "Zero 1.2",
     "searchTitle": "Breaking Changes",
     "sectionTitle": "Breaking Changes",
@@ -6663,7 +6691,7 @@
     "kind": "page"
   },
   {
-    "id": "513-release-notes/1.3#installation",
+    "id": "515-release-notes/1.3#installation",
     "title": "Zero 1.3",
     "searchTitle": "Installation",
     "sectionTitle": "Installation",
@@ -6673,7 +6701,7 @@
     "kind": "section"
   },
   {
-    "id": "514-release-notes/1.3#features",
+    "id": "516-release-notes/1.3#features",
     "title": "Zero 1.3",
     "searchTitle": "Features",
     "sectionTitle": "Features",
@@ -6683,7 +6711,7 @@
     "kind": "section"
   },
   {
-    "id": "515-release-notes/1.3#performance",
+    "id": "517-release-notes/1.3#performance",
     "title": "Zero 1.3",
     "searchTitle": "Performance",
     "sectionTitle": "Performance",
@@ -6693,7 +6721,7 @@
     "kind": "section"
   },
   {
-    "id": "516-release-notes/1.3#fixes",
+    "id": "518-release-notes/1.3#fixes",
     "title": "Zero 1.3",
     "searchTitle": "Fixes",
     "sectionTitle": "Fixes",
@@ -6703,7 +6731,7 @@
     "kind": "section"
   },
   {
-    "id": "517-release-notes/1.3#breaking-changes",
+    "id": "519-release-notes/1.3#breaking-changes",
     "title": "Zero 1.3",
     "searchTitle": "Breaking Changes",
     "sectionTitle": "Breaking Changes",
@@ -6751,7 +6779,7 @@
     "kind": "page"
   },
   {
-    "id": "518-release-notes/1.4#installation",
+    "id": "520-release-notes/1.4#installation",
     "title": "Zero 1.4",
     "searchTitle": "Installation",
     "sectionTitle": "Installation",
@@ -6761,7 +6789,7 @@
     "kind": "section"
   },
   {
-    "id": "519-release-notes/1.4#upgrading",
+    "id": "521-release-notes/1.4#upgrading",
     "title": "Zero 1.4",
     "searchTitle": "Upgrading",
     "sectionTitle": "Upgrading",
@@ -6771,7 +6799,7 @@
     "kind": "section"
   },
   {
-    "id": "520-release-notes/1.4#userid-anon",
+    "id": "522-release-notes/1.4#userid-anon",
     "title": "Zero 1.4",
     "searchTitle": "userID: \"anon\"",
     "sectionTitle": "userID: \"anon\"",
@@ -6781,7 +6809,7 @@
     "kind": "section"
   },
   {
-    "id": "521-release-notes/1.4#features",
+    "id": "523-release-notes/1.4#features",
     "title": "Zero 1.4",
     "searchTitle": "Features",
     "sectionTitle": "Features",
@@ -6791,7 +6819,7 @@
     "kind": "section"
   },
   {
-    "id": "522-release-notes/1.4#performance",
+    "id": "524-release-notes/1.4#performance",
     "title": "Zero 1.4",
     "searchTitle": "Performance",
     "sectionTitle": "Performance",
@@ -6801,7 +6829,7 @@
     "kind": "section"
   },
   {
-    "id": "523-release-notes/1.4#fixes",
+    "id": "525-release-notes/1.4#fixes",
     "title": "Zero 1.4",
     "searchTitle": "Fixes",
     "sectionTitle": "Fixes",
@@ -6811,7 +6839,7 @@
     "kind": "section"
   },
   {
-    "id": "524-release-notes/1.4#breaking-changes",
+    "id": "526-release-notes/1.4#breaking-changes",
     "title": "Zero 1.4",
     "searchTitle": "Breaking Changes",
     "sectionTitle": "Breaking Changes",
@@ -6863,7 +6891,7 @@
     "kind": "page"
   },
   {
-    "id": "525-release-notes/1.5#installation",
+    "id": "527-release-notes/1.5#installation",
     "title": "Zero 1.5",
     "searchTitle": "Installation",
     "sectionTitle": "Installation",
@@ -6873,7 +6901,7 @@
     "kind": "section"
   },
   {
-    "id": "526-release-notes/1.5#upgrading",
+    "id": "528-release-notes/1.5#upgrading",
     "title": "Zero 1.5",
     "searchTitle": "Upgrading",
     "sectionTitle": "Upgrading",
@@ -6883,7 +6911,7 @@
     "kind": "section"
   },
   {
-    "id": "527-release-notes/1.5#authenticated-client-groups",
+    "id": "529-release-notes/1.5#authenticated-client-groups",
     "title": "Zero 1.5",
     "searchTitle": "Authenticated Client Groups",
     "sectionTitle": "Authenticated Client Groups",
@@ -6893,7 +6921,7 @@
     "kind": "section"
   },
   {
-    "id": "528-release-notes/1.5#deploy-order",
+    "id": "530-release-notes/1.5#deploy-order",
     "title": "Zero 1.5",
     "searchTitle": "Deploy Order",
     "sectionTitle": "Deploy Order",
@@ -6903,7 +6931,7 @@
     "kind": "section"
   },
   {
-    "id": "529-release-notes/1.5#features",
+    "id": "531-release-notes/1.5#features",
     "title": "Zero 1.5",
     "searchTitle": "Features",
     "sectionTitle": "Features",
@@ -6913,7 +6941,7 @@
     "kind": "section"
   },
   {
-    "id": "530-release-notes/1.5#performance",
+    "id": "532-release-notes/1.5#performance",
     "title": "Zero 1.5",
     "searchTitle": "Performance",
     "sectionTitle": "Performance",
@@ -6923,7 +6951,7 @@
     "kind": "section"
   },
   {
-    "id": "531-release-notes/1.5#fixes",
+    "id": "533-release-notes/1.5#fixes",
     "title": "Zero 1.5",
     "searchTitle": "Fixes",
     "sectionTitle": "Fixes",
@@ -6933,7 +6961,7 @@
     "kind": "section"
   },
   {
-    "id": "532-release-notes/1.5#breaking-changes",
+    "id": "534-release-notes/1.5#breaking-changes",
     "title": "Zero 1.5",
     "searchTitle": "Breaking Changes",
     "sectionTitle": "Breaking Changes",
@@ -6981,7 +7009,7 @@
     "kind": "page"
   },
   {
-    "id": "533-release-notes/1.6#installation",
+    "id": "535-release-notes/1.6#installation",
     "title": "Zero 1.6",
     "searchTitle": "Installation",
     "sectionTitle": "Installation",
@@ -6991,7 +7019,7 @@
     "kind": "section"
   },
   {
-    "id": "534-release-notes/1.6#upgrading",
+    "id": "536-release-notes/1.6#upgrading",
     "title": "Zero 1.6",
     "searchTitle": "Upgrading",
     "sectionTitle": "Upgrading",
@@ -7001,7 +7029,7 @@
     "kind": "section"
   },
   {
-    "id": "535-release-notes/1.6#planetscale-failover",
+    "id": "537-release-notes/1.6#planetscale-failover",
     "title": "Zero 1.6",
     "searchTitle": "PlanetScale Failover",
     "sectionTitle": "PlanetScale Failover",
@@ -7011,7 +7039,7 @@
     "kind": "section"
   },
   {
-    "id": "536-release-notes/1.6#features",
+    "id": "538-release-notes/1.6#features",
     "title": "Zero 1.6",
     "searchTitle": "Features",
     "sectionTitle": "Features",
@@ -7021,7 +7049,7 @@
     "kind": "section"
   },
   {
-    "id": "537-release-notes/1.6#performance",
+    "id": "539-release-notes/1.6#performance",
     "title": "Zero 1.6",
     "searchTitle": "Performance",
     "sectionTitle": "Performance",
@@ -7031,7 +7059,7 @@
     "kind": "section"
   },
   {
-    "id": "538-release-notes/1.6#fixes",
+    "id": "540-release-notes/1.6#fixes",
     "title": "Zero 1.6",
     "searchTitle": "Fixes",
     "sectionTitle": "Fixes",
@@ -7041,7 +7069,7 @@
     "kind": "section"
   },
   {
-    "id": "539-release-notes/1.6#breaking-changes",
+    "id": "541-release-notes/1.6#breaking-changes",
     "title": "Zero 1.6",
     "searchTitle": "Breaking Changes",
     "sectionTitle": "Breaking Changes",
@@ -7093,7 +7121,7 @@
     "kind": "page"
   },
   {
-    "id": "540-release-notes/1.7#installation",
+    "id": "542-release-notes/1.7#installation",
     "title": "Zero 1.7",
     "searchTitle": "Installation",
     "sectionTitle": "Installation",
@@ -7103,7 +7131,7 @@
     "kind": "section"
   },
   {
-    "id": "541-release-notes/1.7#overview",
+    "id": "543-release-notes/1.7#overview",
     "title": "Zero 1.7",
     "searchTitle": "Overview",
     "sectionTitle": "Overview",
@@ -7113,7 +7141,7 @@
     "kind": "section"
   },
   {
-    "id": "542-release-notes/1.7#features",
+    "id": "544-release-notes/1.7#features",
     "title": "Zero 1.7",
     "searchTitle": "Features",
     "sectionTitle": "Features",
@@ -7123,7 +7151,7 @@
     "kind": "section"
   },
   {
-    "id": "543-release-notes/1.7#performance",
+    "id": "545-release-notes/1.7#performance",
     "title": "Zero 1.7",
     "searchTitle": "Performance",
     "sectionTitle": "Performance",
@@ -7133,7 +7161,7 @@
     "kind": "section"
   },
   {
-    "id": "544-release-notes/1.7#replication",
+    "id": "546-release-notes/1.7#replication",
     "title": "Zero 1.7",
     "searchTitle": "Replication",
     "sectionTitle": "Replication",
@@ -7143,7 +7171,7 @@
     "kind": "section"
   },
   {
-    "id": "545-release-notes/1.7#flipped-exists-queries",
+    "id": "547-release-notes/1.7#flipped-exists-queries",
     "title": "Zero 1.7",
     "searchTitle": "Flipped Exists Queries",
     "sectionTitle": "Flipped Exists Queries",
@@ -7153,7 +7181,7 @@
     "kind": "section"
   },
   {
-    "id": "546-release-notes/1.7#fixes",
+    "id": "548-release-notes/1.7#fixes",
     "title": "Zero 1.7",
     "searchTitle": "Fixes",
     "sectionTitle": "Fixes",
@@ -7163,7 +7191,7 @@
     "kind": "section"
   },
   {
-    "id": "547-release-notes/1.7#breaking-changes",
+    "id": "549-release-notes/1.7#breaking-changes",
     "title": "Zero 1.7",
     "searchTitle": "Breaking Changes",
     "sectionTitle": "Breaking Changes",
@@ -7219,7 +7247,7 @@
     "kind": "page"
   },
   {
-    "id": "548-release-notes/1.8#installation",
+    "id": "550-release-notes/1.8#installation",
     "title": "Zero 1.8",
     "searchTitle": "Installation",
     "sectionTitle": "Installation",
@@ -7229,7 +7257,7 @@
     "kind": "section"
   },
   {
-    "id": "549-release-notes/1.8#overview",
+    "id": "551-release-notes/1.8#overview",
     "title": "Zero 1.8",
     "searchTitle": "Overview",
     "sectionTitle": "Overview",
@@ -7239,7 +7267,7 @@
     "kind": "section"
   },
   {
-    "id": "550-release-notes/1.8#features",
+    "id": "552-release-notes/1.8#features",
     "title": "Zero 1.8",
     "searchTitle": "Features",
     "sectionTitle": "Features",
@@ -7249,7 +7277,7 @@
     "kind": "section"
   },
   {
-    "id": "551-release-notes/1.8#performance",
+    "id": "553-release-notes/1.8#performance",
     "title": "Zero 1.8",
     "searchTitle": "Performance",
     "sectionTitle": "Performance",
@@ -7259,7 +7287,7 @@
     "kind": "section"
   },
   {
-    "id": "552-release-notes/1.8#replicating-large-transactions",
+    "id": "554-release-notes/1.8#replicating-large-transactions",
     "title": "Zero 1.8",
     "searchTitle": "Replicating Large Transactions",
     "sectionTitle": "Replicating Large Transactions",
@@ -7269,7 +7297,7 @@
     "kind": "section"
   },
   {
-    "id": "553-release-notes/1.8#maintaining-limit-queries",
+    "id": "555-release-notes/1.8#maintaining-limit-queries",
     "title": "Zero 1.8",
     "searchTitle": "Maintaining limit() Queries",
     "sectionTitle": "Maintaining limit() Queries",
@@ -7279,7 +7307,7 @@
     "kind": "section"
   },
   {
-    "id": "554-release-notes/1.8#client-side-hydration",
+    "id": "556-release-notes/1.8#client-side-hydration",
     "title": "Zero 1.8",
     "searchTitle": "Client-Side Hydration",
     "sectionTitle": "Client-Side Hydration",
@@ -7289,7 +7317,7 @@
     "kind": "section"
   },
   {
-    "id": "555-release-notes/1.8#fixes",
+    "id": "557-release-notes/1.8#fixes",
     "title": "Zero 1.8",
     "searchTitle": "Fixes",
     "sectionTitle": "Fixes",
@@ -7299,7 +7327,7 @@
     "kind": "section"
   },
   {
-    "id": "556-release-notes/1.8#breaking-changes",
+    "id": "558-release-notes/1.8#breaking-changes",
     "title": "Zero 1.8",
     "searchTitle": "Breaking Changes",
     "sectionTitle": "Breaking Changes",
@@ -7343,7 +7371,7 @@
     "kind": "page"
   },
   {
-    "id": "557-release-notes/1.9#installation",
+    "id": "559-release-notes/1.9#installation",
     "title": "Zero 1.9",
     "searchTitle": "Installation",
     "sectionTitle": "Installation",
@@ -7353,7 +7381,7 @@
     "kind": "section"
   },
   {
-    "id": "558-release-notes/1.9#overview",
+    "id": "560-release-notes/1.9#overview",
     "title": "Zero 1.9",
     "searchTitle": "Overview",
     "sectionTitle": "Overview",
@@ -7363,7 +7391,7 @@
     "kind": "section"
   },
   {
-    "id": "559-release-notes/1.9#features",
+    "id": "561-release-notes/1.9#features",
     "title": "Zero 1.9",
     "searchTitle": "Features",
     "sectionTitle": "Features",
@@ -7373,7 +7401,7 @@
     "kind": "section"
   },
   {
-    "id": "560-release-notes/1.9#performance",
+    "id": "562-release-notes/1.9#performance",
     "title": "Zero 1.9",
     "searchTitle": "Performance",
     "sectionTitle": "Performance",
@@ -7383,7 +7411,7 @@
     "kind": "section"
   },
   {
-    "id": "561-release-notes/1.9#cold-mutation-latency",
+    "id": "563-release-notes/1.9#cold-mutation-latency",
     "title": "Zero 1.9",
     "searchTitle": "Cold Mutation Latency",
     "sectionTitle": "Cold Mutation Latency",
@@ -7393,7 +7421,7 @@
     "kind": "section"
   },
   {
-    "id": "562-release-notes/1.9#fixes",
+    "id": "564-release-notes/1.9#fixes",
     "title": "Zero 1.9",
     "searchTitle": "Fixes",
     "sectionTitle": "Fixes",
@@ -7430,7 +7458,7 @@
     "kind": "page"
   },
   {
-    "id": "563-reporting-bugs#zbugs",
+    "id": "565-reporting-bugs#zbugs",
     "title": "Reporting Bugs",
     "searchTitle": "zbugs",
     "sectionTitle": "zbugs",
@@ -7440,7 +7468,7 @@
     "kind": "section"
   },
   {
-    "id": "564-reporting-bugs#discord",
+    "id": "566-reporting-bugs#discord",
     "title": "Reporting Bugs",
     "searchTitle": "Discord",
     "sectionTitle": "Discord",
@@ -7476,7 +7504,7 @@
     "kind": "page"
   },
   {
-    "id": "565-rest#pattern",
+    "id": "567-rest#pattern",
     "title": "REST",
     "searchTitle": "Pattern",
     "sectionTitle": "Pattern",
@@ -7486,7 +7514,7 @@
     "kind": "section"
   },
   {
-    "id": "566-rest#tanstack-start-example",
+    "id": "568-rest#tanstack-start-example",
     "title": "REST",
     "searchTitle": "TanStack Start Example",
     "sectionTitle": "TanStack Start Example",
@@ -7496,7 +7524,7 @@
     "kind": "section"
   },
   {
-    "id": "567-rest#openapi-generation",
+    "id": "569-rest#openapi-generation",
     "title": "REST",
     "searchTitle": "OpenAPI Generation",
     "sectionTitle": "OpenAPI Generation",
@@ -7506,7 +7534,7 @@
     "kind": "section"
   },
   {
-    "id": "568-rest#full-working-example",
+    "id": "570-rest#full-working-example",
     "title": "REST",
     "searchTitle": "Full Working Example",
     "sectionTitle": "Full Working Example",
@@ -7534,7 +7562,7 @@
     "kind": "page"
   },
   {
-    "id": "569-roadmap#q4-2025",
+    "id": "571-roadmap#q4-2025",
     "title": "Roadmap",
     "searchTitle": "Q4 2025",
     "sectionTitle": "Q4 2025",
@@ -7544,7 +7572,7 @@
     "kind": "section"
   },
   {
-    "id": "570-roadmap#beyond",
+    "id": "572-roadmap#beyond",
     "title": "Roadmap",
     "searchTitle": "Beyond",
     "sectionTitle": "Beyond",
@@ -7580,7 +7608,7 @@
     "kind": "page"
   },
   {
-    "id": "571-samples#gigabugs",
+    "id": "573-samples#gigabugs",
     "title": "Samples",
     "searchTitle": "Gigabugs",
     "sectionTitle": "Gigabugs",
@@ -7590,7 +7618,7 @@
     "kind": "section"
   },
   {
-    "id": "572-samples#ztunes",
+    "id": "574-samples#ztunes",
     "title": "Samples",
     "searchTitle": "ztunes",
     "sectionTitle": "ztunes",
@@ -7600,7 +7628,7 @@
     "kind": "section"
   },
   {
-    "id": "573-samples#zslack",
+    "id": "575-samples#zslack",
     "title": "Samples",
     "searchTitle": "zslack",
     "sectionTitle": "zslack",
@@ -7610,7 +7638,7 @@
     "kind": "section"
   },
   {
-    "id": "574-samples#zero-music",
+    "id": "576-samples#zero-music",
     "title": "Samples",
     "searchTitle": "zero-music",
     "sectionTitle": "zero-music",
@@ -7750,7 +7778,7 @@
     "kind": "page"
   },
   {
-    "id": "575-schema#generating-from-database",
+    "id": "577-schema#generating-from-database",
     "title": "Zero Schema",
     "searchTitle": "Generating from Database",
     "sectionTitle": "Generating from Database",
@@ -7760,7 +7788,7 @@
     "kind": "section"
   },
   {
-    "id": "576-schema#writing-by-hand",
+    "id": "578-schema#writing-by-hand",
     "title": "Zero Schema",
     "searchTitle": "Writing by Hand",
     "sectionTitle": "Writing by Hand",
@@ -7770,7 +7798,7 @@
     "kind": "section"
   },
   {
-    "id": "577-schema#table-schemas",
+    "id": "579-schema#table-schemas",
     "title": "Zero Schema",
     "searchTitle": "Table Schemas",
     "sectionTitle": "Table Schemas",
@@ -7780,7 +7808,7 @@
     "kind": "section"
   },
   {
-    "id": "578-schema#name-mapping",
+    "id": "580-schema#name-mapping",
     "title": "Zero Schema",
     "searchTitle": "Name Mapping",
     "sectionTitle": "Name Mapping",
@@ -7790,7 +7818,7 @@
     "kind": "section"
   },
   {
-    "id": "579-schema#multiple-schemas",
+    "id": "581-schema#multiple-schemas",
     "title": "Zero Schema",
     "searchTitle": "Multiple Schemas",
     "sectionTitle": "Multiple Schemas",
@@ -7800,7 +7828,7 @@
     "kind": "section"
   },
   {
-    "id": "580-schema#optional-columns",
+    "id": "582-schema#optional-columns",
     "title": "Zero Schema",
     "searchTitle": "Optional Columns",
     "sectionTitle": "Optional Columns",
@@ -7810,7 +7838,7 @@
     "kind": "section"
   },
   {
-    "id": "581-schema#enumerations",
+    "id": "583-schema#enumerations",
     "title": "Zero Schema",
     "searchTitle": "Enumerations",
     "sectionTitle": "Enumerations",
@@ -7820,7 +7848,7 @@
     "kind": "section"
   },
   {
-    "id": "582-schema#custom-json-types",
+    "id": "584-schema#custom-json-types",
     "title": "Zero Schema",
     "searchTitle": "Custom JSON Types",
     "sectionTitle": "Custom JSON Types",
@@ -7830,7 +7858,7 @@
     "kind": "section"
   },
   {
-    "id": "583-schema#compound-primary-keys",
+    "id": "585-schema#compound-primary-keys",
     "title": "Zero Schema",
     "searchTitle": "Compound Primary Keys",
     "sectionTitle": "Compound Primary Keys",
@@ -7840,7 +7868,7 @@
     "kind": "section"
   },
   {
-    "id": "584-schema#unique-keys",
+    "id": "586-schema#unique-keys",
     "title": "Zero Schema",
     "searchTitle": "Unique Keys",
     "sectionTitle": "Unique Keys",
@@ -7850,7 +7878,7 @@
     "kind": "section"
   },
   {
-    "id": "585-schema#relationships",
+    "id": "587-schema#relationships",
     "title": "Zero Schema",
     "searchTitle": "Relationships",
     "sectionTitle": "Relationships",
@@ -7860,7 +7888,7 @@
     "kind": "section"
   },
   {
-    "id": "586-schema#many-to-many-relationships",
+    "id": "588-schema#many-to-many-relationships",
     "title": "Zero Schema",
     "searchTitle": "Many-to-Many Relationships",
     "sectionTitle": "Many-to-Many Relationships",
@@ -7870,7 +7898,7 @@
     "kind": "section"
   },
   {
-    "id": "587-schema#compound-keys-relationships",
+    "id": "589-schema#compound-keys-relationships",
     "title": "Zero Schema",
     "searchTitle": "Compound Keys Relationships",
     "sectionTitle": "Compound Keys Relationships",
@@ -7880,7 +7908,7 @@
     "kind": "section"
   },
   {
-    "id": "588-schema#circular-relationships",
+    "id": "590-schema#circular-relationships",
     "title": "Zero Schema",
     "searchTitle": "Circular Relationships",
     "sectionTitle": "Circular Relationships",
@@ -7890,7 +7918,7 @@
     "kind": "section"
   },
   {
-    "id": "589-schema#database-schemas",
+    "id": "591-schema#database-schemas",
     "title": "Zero Schema",
     "searchTitle": "Database Schemas",
     "sectionTitle": "Database Schemas",
@@ -7900,7 +7928,7 @@
     "kind": "section"
   },
   {
-    "id": "590-schema#register-schema-type",
+    "id": "592-schema#register-schema-type",
     "title": "Zero Schema",
     "searchTitle": "Register Schema Type",
     "sectionTitle": "Register Schema Type",
@@ -7910,7 +7938,7 @@
     "kind": "section"
   },
   {
-    "id": "591-schema#schema-changes",
+    "id": "593-schema#schema-changes",
     "title": "Zero Schema",
     "searchTitle": "Schema Changes",
     "sectionTitle": "Schema Changes",
@@ -7920,7 +7948,7 @@
     "kind": "section"
   },
   {
-    "id": "592-schema#development",
+    "id": "594-schema#development",
     "title": "Zero Schema",
     "searchTitle": "Development",
     "sectionTitle": "Development",
@@ -7930,7 +7958,7 @@
     "kind": "section"
   },
   {
-    "id": "593-schema#production",
+    "id": "595-schema#production",
     "title": "Zero Schema",
     "searchTitle": "Production",
     "sectionTitle": "Production",
@@ -7940,7 +7968,7 @@
     "kind": "section"
   },
   {
-    "id": "594-schema#expand-changes",
+    "id": "596-schema#expand-changes",
     "title": "Zero Schema",
     "searchTitle": "Expand Changes",
     "sectionTitle": "Expand Changes",
@@ -7950,7 +7978,7 @@
     "kind": "section"
   },
   {
-    "id": "595-schema#contract-changes",
+    "id": "597-schema#contract-changes",
     "title": "Zero Schema",
     "searchTitle": "Contract Changes",
     "sectionTitle": "Contract Changes",
@@ -7960,7 +7988,7 @@
     "kind": "section"
   },
   {
-    "id": "596-schema#compound-changes",
+    "id": "598-schema#compound-changes",
     "title": "Zero Schema",
     "searchTitle": "Compound Changes",
     "sectionTitle": "Compound Changes",
@@ -7970,7 +7998,7 @@
     "kind": "section"
   },
   {
-    "id": "597-schema#examples",
+    "id": "599-schema#examples",
     "title": "Zero Schema",
     "searchTitle": "Examples",
     "sectionTitle": "Examples",
@@ -7980,7 +8008,7 @@
     "kind": "section"
   },
   {
-    "id": "598-schema#adding-a-column",
+    "id": "600-schema#adding-a-column",
     "title": "Zero Schema",
     "searchTitle": "Adding a Column",
     "sectionTitle": "Adding a Column",
@@ -7990,7 +8018,7 @@
     "kind": "section"
   },
   {
-    "id": "599-schema#removing-a-column",
+    "id": "601-schema#removing-a-column",
     "title": "Zero Schema",
     "searchTitle": "Removing a Column",
     "sectionTitle": "Removing a Column",
@@ -8000,7 +8028,7 @@
     "kind": "section"
   },
   {
-    "id": "600-schema#renaming-a-column",
+    "id": "602-schema#renaming-a-column",
     "title": "Zero Schema",
     "searchTitle": "Renaming a Column",
     "sectionTitle": "Renaming a Column",
@@ -8010,7 +8038,7 @@
     "kind": "section"
   },
   {
-    "id": "601-schema#making-a-column-optional",
+    "id": "603-schema#making-a-column-optional",
     "title": "Zero Schema",
     "searchTitle": "Making a Column Optional",
     "sectionTitle": "Making a Column Optional",
@@ -8020,7 +8048,7 @@
     "kind": "section"
   },
   {
-    "id": "602-schema#quick-reference",
+    "id": "604-schema#quick-reference",
     "title": "Zero Schema",
     "searchTitle": "Quick Reference",
     "sectionTitle": "Quick Reference",
@@ -8030,7 +8058,7 @@
     "kind": "section"
   },
   {
-    "id": "603-schema#backfill",
+    "id": "605-schema#backfill",
     "title": "Zero Schema",
     "searchTitle": "Backfill",
     "sectionTitle": "Backfill",
@@ -8040,7 +8068,7 @@
     "kind": "section"
   },
   {
-    "id": "604-schema#monitoring-backfill-progress",
+    "id": "606-schema#monitoring-backfill-progress",
     "title": "Zero Schema",
     "searchTitle": "Monitoring Backfill Progress",
     "sectionTitle": "Monitoring Backfill Progress",
@@ -8120,7 +8148,7 @@
     "kind": "page"
   },
   {
-    "id": "605-self-host#docker-images",
+    "id": "607-self-host#docker-images",
     "title": "Self-Hosting Zero",
     "searchTitle": "Docker Images",
     "sectionTitle": "Docker Images",
@@ -8130,7 +8158,7 @@
     "kind": "section"
   },
   {
-    "id": "606-self-host#minimum-viable-strategy",
+    "id": "608-self-host#minimum-viable-strategy",
     "title": "Self-Hosting Zero",
     "searchTitle": "Minimum Viable Strategy",
     "sectionTitle": "Minimum Viable Strategy",
@@ -8140,7 +8168,7 @@
     "kind": "section"
   },
   {
-    "id": "607-self-host#maximal-strategy",
+    "id": "609-self-host#maximal-strategy",
     "title": "Self-Hosting Zero",
     "searchTitle": "Maximal Strategy",
     "sectionTitle": "Maximal Strategy",
@@ -8150,7 +8178,7 @@
     "kind": "section"
   },
   {
-    "id": "608-self-host#high-availability-replication",
+    "id": "610-self-host#high-availability-replication",
     "title": "Self-Hosting Zero",
     "searchTitle": "High Availability Replication",
     "sectionTitle": "High Availability Replication",
@@ -8160,7 +8188,7 @@
     "kind": "section"
   },
   {
-    "id": "609-self-host#replica-lifecycle",
+    "id": "611-self-host#replica-lifecycle",
     "title": "Self-Hosting Zero",
     "searchTitle": "Replica Lifecycle",
     "sectionTitle": "Replica Lifecycle",
@@ -8170,7 +8198,7 @@
     "kind": "section"
   },
   {
-    "id": "610-self-host#performance",
+    "id": "612-self-host#performance",
     "title": "Self-Hosting Zero",
     "searchTitle": "Performance",
     "sectionTitle": "Performance",
@@ -8180,7 +8208,7 @@
     "kind": "section"
   },
   {
-    "id": "611-self-host#hydration",
+    "id": "613-self-host#hydration",
     "title": "Self-Hosting Zero",
     "searchTitle": "Hydration",
     "sectionTitle": "Hydration",
@@ -8190,7 +8218,7 @@
     "kind": "section"
   },
   {
-    "id": "612-self-host#ivm-advancement",
+    "id": "614-self-host#ivm-advancement",
     "title": "Self-Hosting Zero",
     "searchTitle": "IVM advancement",
     "sectionTitle": "IVM advancement",
@@ -8200,7 +8228,7 @@
     "kind": "section"
   },
   {
-    "id": "613-self-host#system-level",
+    "id": "615-self-host#system-level",
     "title": "Self-Hosting Zero",
     "searchTitle": "System-level",
     "sectionTitle": "System-level",
@@ -8210,7 +8238,7 @@
     "kind": "section"
   },
   {
-    "id": "614-self-host#networking",
+    "id": "616-self-host#networking",
     "title": "Self-Hosting Zero",
     "searchTitle": "Networking",
     "sectionTitle": "Networking",
@@ -8220,7 +8248,7 @@
     "kind": "section"
   },
   {
-    "id": "615-self-host#sticky-sessions",
+    "id": "617-self-host#sticky-sessions",
     "title": "Self-Hosting Zero",
     "searchTitle": "Sticky Sessions",
     "sectionTitle": "Sticky Sessions",
@@ -8230,7 +8258,7 @@
     "kind": "section"
   },
   {
-    "id": "616-self-host#rolling-updates",
+    "id": "618-self-host#rolling-updates",
     "title": "Self-Hosting Zero",
     "searchTitle": "Rolling Updates",
     "sectionTitle": "Rolling Updates",
@@ -8240,7 +8268,7 @@
     "kind": "section"
   },
   {
-    "id": "617-self-host#clientserver-version-compatibility",
+    "id": "619-self-host#clientserver-version-compatibility",
     "title": "Self-Hosting Zero",
     "searchTitle": "Client/Server Version Compatibility",
     "sectionTitle": "Client/Server Version Compatibility",
@@ -8250,7 +8278,7 @@
     "kind": "section"
   },
   {
-    "id": "618-self-host#rolling-back-high-availability-replication",
+    "id": "620-self-host#rolling-back-high-availability-replication",
     "title": "Self-Hosting Zero",
     "searchTitle": "Rolling Back High Availability Replication",
     "sectionTitle": "Rolling Back High Availability Replication",
@@ -8260,7 +8288,7 @@
     "kind": "section"
   },
   {
-    "id": "619-self-host#configuration",
+    "id": "621-self-host#configuration",
     "title": "Self-Hosting Zero",
     "searchTitle": "Configuration",
     "sectionTitle": "Configuration",
@@ -8300,7 +8328,7 @@
     "kind": "page"
   },
   {
-    "id": "620-server-zql#creating-a-database",
+    "id": "622-server-zql#creating-a-database",
     "title": "ZQL on the Server",
     "searchTitle": "Creating a Database",
     "sectionTitle": "Creating a Database",
@@ -8310,7 +8338,7 @@
     "kind": "section"
   },
   {
-    "id": "621-server-zql#isolation-level",
+    "id": "623-server-zql#isolation-level",
     "title": "ZQL on the Server",
     "searchTitle": "Isolation Level",
     "sectionTitle": "Isolation Level",
@@ -8320,7 +8348,7 @@
     "kind": "section"
   },
   {
-    "id": "622-server-zql#custom-database",
+    "id": "624-server-zql#custom-database",
     "title": "ZQL on the Server",
     "searchTitle": "Custom Database",
     "sectionTitle": "Custom Database",
@@ -8330,7 +8358,7 @@
     "kind": "section"
   },
   {
-    "id": "623-server-zql#running-zql",
+    "id": "625-server-zql#running-zql",
     "title": "ZQL on the Server",
     "searchTitle": "Running ZQL",
     "sectionTitle": "Running ZQL",
@@ -8340,7 +8368,7 @@
     "kind": "section"
   },
   {
-    "id": "624-server-zql#ssr",
+    "id": "626-server-zql#ssr",
     "title": "ZQL on the Server",
     "searchTitle": "SSR",
     "sectionTitle": "SSR",
@@ -8372,7 +8400,7 @@
     "kind": "page"
   },
   {
-    "id": "625-solidjs#setup",
+    "id": "627-solidjs#setup",
     "title": "SolidJS",
     "searchTitle": "Setup",
     "sectionTitle": "Setup",
@@ -8382,7 +8410,7 @@
     "kind": "section"
   },
   {
-    "id": "626-solidjs#usage",
+    "id": "628-solidjs#usage",
     "title": "SolidJS",
     "searchTitle": "Usage",
     "sectionTitle": "Usage",
@@ -8392,7 +8420,7 @@
     "kind": "section"
   },
   {
-    "id": "627-solidjs#examples",
+    "id": "629-solidjs#examples",
     "title": "SolidJS",
     "searchTitle": "Examples",
     "sectionTitle": "Examples",
@@ -8428,7 +8456,7 @@
     "kind": "page"
   },
   {
-    "id": "628-status#breaking-changes",
+    "id": "630-status#breaking-changes",
     "title": "Project Status",
     "searchTitle": "Breaking Changes",
     "sectionTitle": "Breaking Changes",
@@ -8438,7 +8466,7 @@
     "kind": "section"
   },
   {
-    "id": "629-status#roadmap",
+    "id": "631-status#roadmap",
     "title": "Project Status",
     "searchTitle": "Roadmap",
     "sectionTitle": "Roadmap",
@@ -8448,7 +8476,7 @@
     "kind": "section"
   },
   {
-    "id": "630-status#2026",
+    "id": "632-status#2026",
     "title": "Project Status",
     "searchTitle": "2026",
     "sectionTitle": "2026",
@@ -8458,7 +8486,7 @@
     "kind": "section"
   },
   {
-    "id": "631-status#soon",
+    "id": "633-status#soon",
     "title": "Project Status",
     "searchTitle": "Soon",
     "sectionTitle": "Soon",
@@ -8490,7 +8518,7 @@
     "kind": "page"
   },
   {
-    "id": "632-sync#problem",
+    "id": "634-sync#problem",
     "title": "What is Sync?",
     "searchTitle": "Problem",
     "sectionTitle": "Problem",
@@ -8500,7 +8528,7 @@
     "kind": "section"
   },
   {
-    "id": "633-sync#solution",
+    "id": "635-sync#solution",
     "title": "What is Sync?",
     "searchTitle": "Solution",
     "sectionTitle": "Solution",
@@ -8510,7 +8538,7 @@
     "kind": "section"
   },
   {
-    "id": "634-sync#history-of-sync",
+    "id": "636-sync#history-of-sync",
     "title": "What is Sync?",
     "searchTitle": "History of Sync",
     "sectionTitle": "History of Sync",
@@ -8594,7 +8622,7 @@
     "kind": "page"
   },
   {
-    "id": "635-tutorial#setup",
+    "id": "637-tutorial#setup",
     "title": "Tutorial",
     "searchTitle": "Setup",
     "sectionTitle": "Setup",
@@ -8604,7 +8632,7 @@
     "kind": "section"
   },
   {
-    "id": "636-tutorial#create-a-project",
+    "id": "638-tutorial#create-a-project",
     "title": "Tutorial",
     "searchTitle": "Create a Project",
     "sectionTitle": "Create a Project",
@@ -8614,7 +8642,7 @@
     "kind": "section"
   },
   {
-    "id": "637-tutorial#set-up-your-database",
+    "id": "639-tutorial#set-up-your-database",
     "title": "Tutorial",
     "searchTitle": "Set Up Your Database",
     "sectionTitle": "Set Up Your Database",
@@ -8624,7 +8652,7 @@
     "kind": "section"
   },
   {
-    "id": "638-tutorial#install-and-run-zero-cache",
+    "id": "640-tutorial#install-and-run-zero-cache",
     "title": "Tutorial",
     "searchTitle": "Install and Run Zero-Cache",
     "sectionTitle": "Install and Run Zero-Cache",
@@ -8634,7 +8662,7 @@
     "kind": "section"
   },
   {
-    "id": "639-tutorial#integrate-zero",
+    "id": "641-tutorial#integrate-zero",
     "title": "Tutorial",
     "searchTitle": "Integrate Zero",
     "sectionTitle": "Integrate Zero",
@@ -8644,7 +8672,7 @@
     "kind": "section"
   },
   {
-    "id": "640-tutorial#set-up-your-zero-schema",
+    "id": "642-tutorial#set-up-your-zero-schema",
     "title": "Tutorial",
     "searchTitle": "Set Up Your Zero Schema",
     "sectionTitle": "Set Up Your Zero Schema",
@@ -8654,7 +8682,7 @@
     "kind": "section"
   },
   {
-    "id": "641-tutorial#set-up-the-zero-client",
+    "id": "643-tutorial#set-up-the-zero-client",
     "title": "Tutorial",
     "searchTitle": "Set Up the Zero Client",
     "sectionTitle": "Set Up the Zero Client",
@@ -8664,7 +8692,7 @@
     "kind": "section"
   },
   {
-    "id": "642-tutorial#sync-data",
+    "id": "644-tutorial#sync-data",
     "title": "Tutorial",
     "searchTitle": "Sync Data",
     "sectionTitle": "Sync Data",
@@ -8674,7 +8702,7 @@
     "kind": "section"
   },
   {
-    "id": "643-tutorial#define-query",
+    "id": "645-tutorial#define-query",
     "title": "Tutorial",
     "searchTitle": "Define Query",
     "sectionTitle": "Define Query",
@@ -8684,7 +8712,7 @@
     "kind": "section"
   },
   {
-    "id": "644-tutorial#add-query-endpoint",
+    "id": "646-tutorial#add-query-endpoint",
     "title": "Tutorial",
     "searchTitle": "Add Query Endpoint",
     "sectionTitle": "Add Query Endpoint",
@@ -8694,7 +8722,7 @@
     "kind": "section"
   },
   {
-    "id": "645-tutorial#invoke-query",
+    "id": "647-tutorial#invoke-query",
     "title": "Tutorial",
     "searchTitle": "Invoke Query",
     "sectionTitle": "Invoke Query",
@@ -8704,7 +8732,7 @@
     "kind": "section"
   },
   {
-    "id": "646-tutorial#mutate-data",
+    "id": "648-tutorial#mutate-data",
     "title": "Tutorial",
     "searchTitle": "Mutate Data",
     "sectionTitle": "Mutate Data",
@@ -8714,7 +8742,7 @@
     "kind": "section"
   },
   {
-    "id": "647-tutorial#define-mutators",
+    "id": "649-tutorial#define-mutators",
     "title": "Tutorial",
     "searchTitle": "Define Mutators",
     "sectionTitle": "Define Mutators",
@@ -8724,7 +8752,7 @@
     "kind": "section"
   },
   {
-    "id": "648-tutorial#add-mutate-endpoint",
+    "id": "650-tutorial#add-mutate-endpoint",
     "title": "Tutorial",
     "searchTitle": "Add Mutate Endpoint",
     "sectionTitle": "Add Mutate Endpoint",
@@ -8734,7 +8762,7 @@
     "kind": "section"
   },
   {
-    "id": "649-tutorial#invoke-mutators",
+    "id": "651-tutorial#invoke-mutators",
     "title": "Tutorial",
     "searchTitle": "Invoke Mutators",
     "sectionTitle": "Invoke Mutators",
@@ -8744,7 +8772,7 @@
     "kind": "section"
   },
   {
-    "id": "650-tutorial#next-steps",
+    "id": "652-tutorial#next-steps",
     "title": "Tutorial",
     "searchTitle": "Next Steps",
     "sectionTitle": "Next Steps",
@@ -8820,7 +8848,7 @@
     "kind": "page"
   },
   {
-    "id": "651-when-to-use#zero-might-be-a-good-fit",
+    "id": "653-when-to-use#zero-might-be-a-good-fit",
     "title": "When To Use Zero",
     "searchTitle": "Zero Might be a Good Fit",
     "sectionTitle": "Zero Might be a Good Fit",
@@ -8830,7 +8858,7 @@
     "kind": "section"
   },
   {
-    "id": "652-when-to-use#you-want-to-sync-only-a-small-subset-of-data-to-client",
+    "id": "654-when-to-use#you-want-to-sync-only-a-small-subset-of-data-to-client",
     "title": "When To Use Zero",
     "searchTitle": "You want to sync only a small subset of data to client",
     "sectionTitle": "You want to sync only a small subset of data to client",
@@ -8840,7 +8868,7 @@
     "kind": "section"
   },
   {
-    "id": "653-when-to-use#you-need-fine-grained-read-or-write-permissions",
+    "id": "655-when-to-use#you-need-fine-grained-read-or-write-permissions",
     "title": "When To Use Zero",
     "searchTitle": "You need fine-grained read or write permissions",
     "sectionTitle": "You need fine-grained read or write permissions",
@@ -8850,7 +8878,7 @@
     "kind": "section"
   },
   {
-    "id": "654-when-to-use#you-are-building-a-traditional-client-server-web-app",
+    "id": "656-when-to-use#you-are-building-a-traditional-client-server-web-app",
     "title": "When To Use Zero",
     "searchTitle": "You are building a traditional client-server web app",
     "sectionTitle": "You are building a traditional client-server web app",
@@ -8860,7 +8888,7 @@
     "kind": "section"
   },
   {
-    "id": "655-when-to-use#you-use-postgresql",
+    "id": "657-when-to-use#you-use-postgresql",
     "title": "When To Use Zero",
     "searchTitle": "You use PostgreSQL",
     "sectionTitle": "You use PostgreSQL",
@@ -8870,7 +8898,7 @@
     "kind": "section"
   },
   {
-    "id": "656-when-to-use#your-app-is-broadly-like-linear",
+    "id": "658-when-to-use#your-app-is-broadly-like-linear",
     "title": "When To Use Zero",
     "searchTitle": "Your app is broadly \"like Linear\"",
     "sectionTitle": "Your app is broadly \"like Linear\"",
@@ -8880,7 +8908,7 @@
     "kind": "section"
   },
   {
-    "id": "657-when-to-use#interaction-performance-is-very-important-to-you",
+    "id": "659-when-to-use#interaction-performance-is-very-important-to-you",
     "title": "When To Use Zero",
     "searchTitle": "Interaction performance is very important to you",
     "sectionTitle": "Interaction performance is very important to you",
@@ -8890,7 +8918,7 @@
     "kind": "section"
   },
   {
-    "id": "658-when-to-use#zero-might-not-be-a-good-fit",
+    "id": "660-when-to-use#zero-might-not-be-a-good-fit",
     "title": "When To Use Zero",
     "searchTitle": "Zero Might Not be a Good Fit",
     "sectionTitle": "Zero Might Not be a Good Fit",
@@ -8900,7 +8928,7 @@
     "kind": "section"
   },
   {
-    "id": "659-when-to-use#you-need-the-privacy-or-data-ownership-benefits-of-local-first",
+    "id": "661-when-to-use#you-need-the-privacy-or-data-ownership-benefits-of-local-first",
     "title": "When To Use Zero",
     "searchTitle": "You need the privacy or data ownership benefits of local-first",
     "sectionTitle": "You need the privacy or data ownership benefits of local-first",
@@ -8910,7 +8938,7 @@
     "kind": "section"
   },
   {
-    "id": "660-when-to-use#you-need-to-support-offline-writes-or-long-periods-offline",
+    "id": "662-when-to-use#you-need-to-support-offline-writes-or-long-periods-offline",
     "title": "When To Use Zero",
     "searchTitle": "You need to support offline writes or long periods offline",
     "sectionTitle": "You need to support offline writes or long periods offline",
@@ -8920,7 +8948,7 @@
     "kind": "section"
   },
   {
-    "id": "661-when-to-use#you-are-building-a-native-mobile-app",
+    "id": "663-when-to-use#you-are-building-a-native-mobile-app",
     "title": "When To Use Zero",
     "searchTitle": "You are building a native mobile app",
     "sectionTitle": "You are building a native mobile app",
@@ -8930,7 +8958,7 @@
     "kind": "section"
   },
   {
-    "id": "662-when-to-use#the-total-backend-dataset-is--100gb",
+    "id": "664-when-to-use#the-total-backend-dataset-is--100gb",
     "title": "When To Use Zero",
     "searchTitle": "The total backend dataset is > ~100GB",
     "sectionTitle": "The total backend dataset is > ~100GB",
@@ -8940,7 +8968,7 @@
     "kind": "section"
   },
   {
-    "id": "663-when-to-use#zero-might-not-be-a-good-fit-yet",
+    "id": "665-when-to-use#zero-might-not-be-a-good-fit-yet",
     "title": "When To Use Zero",
     "searchTitle": "Zero Might Not be a Good Fit Yet",
     "sectionTitle": "Zero Might Not be a Good Fit Yet",
@@ -8950,7 +8978,7 @@
     "kind": "section"
   },
   {
-    "id": "664-when-to-use#alternatives",
+    "id": "666-when-to-use#alternatives",
     "title": "When To Use Zero",
     "searchTitle": "Alternatives",
     "sectionTitle": "Alternatives",
@@ -9438,7 +9466,7 @@
     "kind": "page"
   },
   {
-    "id": "665-zero-cache-config#required-flags",
+    "id": "667-zero-cache-config#required-flags",
     "title": "zero-cache Config",
     "searchTitle": "Required Flags",
     "sectionTitle": "Required Flags",
@@ -9448,7 +9476,7 @@
     "kind": "section"
   },
   {
-    "id": "666-zero-cache-config#upstream-db",
+    "id": "668-zero-cache-config#upstream-db",
     "title": "zero-cache Config",
     "searchTitle": "Upstream DB",
     "sectionTitle": "Upstream DB",
@@ -9458,7 +9486,7 @@
     "kind": "section"
   },
   {
-    "id": "667-zero-cache-config#admin-password",
+    "id": "669-zero-cache-config#admin-password",
     "title": "zero-cache Config",
     "searchTitle": "Admin Password",
     "sectionTitle": "Admin Password",
@@ -9468,7 +9496,7 @@
     "kind": "section"
   },
   {
-    "id": "668-zero-cache-config#optional-flags",
+    "id": "670-zero-cache-config#optional-flags",
     "title": "zero-cache Config",
     "searchTitle": "Optional Flags",
     "sectionTitle": "Optional Flags",
@@ -9478,7 +9506,7 @@
     "kind": "section"
   },
   {
-    "id": "669-zero-cache-config#affinity-cookie-name",
+    "id": "671-zero-cache-config#affinity-cookie-name",
     "title": "zero-cache Config",
     "searchTitle": "Affinity Cookie Name",
     "sectionTitle": "Affinity Cookie Name",
@@ -9488,7 +9516,7 @@
     "kind": "section"
   },
   {
-    "id": "670-zero-cache-config#affinity-cookie-path",
+    "id": "672-zero-cache-config#affinity-cookie-path",
     "title": "zero-cache Config",
     "searchTitle": "Affinity Cookie Path",
     "sectionTitle": "Affinity Cookie Path",
@@ -9498,7 +9526,7 @@
     "kind": "section"
   },
   {
-    "id": "671-zero-cache-config#affinity-cookie-domain",
+    "id": "673-zero-cache-config#affinity-cookie-domain",
     "title": "zero-cache Config",
     "searchTitle": "Affinity Cookie Domain",
     "sectionTitle": "Affinity Cookie Domain",
@@ -9508,7 +9536,7 @@
     "kind": "section"
   },
   {
-    "id": "672-zero-cache-config#allow-legacy-queries",
+    "id": "674-zero-cache-config#allow-legacy-queries",
     "title": "zero-cache Config",
     "searchTitle": "Allow Legacy Queries",
     "sectionTitle": "Allow Legacy Queries",
@@ -9518,7 +9546,7 @@
     "kind": "section"
   },
   {
-    "id": "673-zero-cache-config#app-id",
+    "id": "675-zero-cache-config#app-id",
     "title": "zero-cache Config",
     "searchTitle": "App ID",
     "sectionTitle": "App ID",
@@ -9528,7 +9556,7 @@
     "kind": "section"
   },
   {
-    "id": "674-zero-cache-config#app-publications",
+    "id": "676-zero-cache-config#app-publications",
     "title": "zero-cache Config",
     "searchTitle": "App Publications",
     "sectionTitle": "App Publications",
@@ -9538,7 +9566,7 @@
     "kind": "section"
   },
   {
-    "id": "675-zero-cache-config#auth-require-server-user-id",
+    "id": "677-zero-cache-config#auth-require-server-user-id",
     "title": "zero-cache Config",
     "searchTitle": "Auth Require Server User ID",
     "sectionTitle": "Auth Require Server User ID",
@@ -9548,7 +9576,7 @@
     "kind": "section"
   },
   {
-    "id": "676-zero-cache-config#auth-revalidate-interval-seconds",
+    "id": "678-zero-cache-config#auth-revalidate-interval-seconds",
     "title": "zero-cache Config",
     "searchTitle": "Auth Revalidate Interval Seconds",
     "sectionTitle": "Auth Revalidate Interval Seconds",
@@ -9558,7 +9586,7 @@
     "kind": "section"
   },
   {
-    "id": "677-zero-cache-config#auth-retransform-interval-seconds",
+    "id": "679-zero-cache-config#auth-retransform-interval-seconds",
     "title": "zero-cache Config",
     "searchTitle": "Auth Retransform Interval Seconds",
     "sectionTitle": "Auth Retransform Interval Seconds",
@@ -9568,7 +9596,7 @@
     "kind": "section"
   },
   {
-    "id": "678-zero-cache-config#auto-reset",
+    "id": "680-zero-cache-config#auto-reset",
     "title": "zero-cache Config",
     "searchTitle": "Auto Reset",
     "sectionTitle": "Auto Reset",
@@ -9578,7 +9606,7 @@
     "kind": "section"
   },
   {
-    "id": "679-zero-cache-config#change-streamer-back-pressure-limit-heap-proportion",
+    "id": "681-zero-cache-config#change-streamer-back-pressure-limit-heap-proportion",
     "title": "zero-cache Config",
     "searchTitle": "Change Streamer Back Pressure Limit Heap Proportion",
     "sectionTitle": "Change Streamer Back Pressure Limit Heap Proportion",
@@ -9588,7 +9616,7 @@
     "kind": "section"
   },
   {
-    "id": "680-zero-cache-config#change-streamer-flow-control-consensus-timeout-proportion",
+    "id": "682-zero-cache-config#change-streamer-flow-control-consensus-timeout-proportion",
     "title": "zero-cache Config",
     "searchTitle": "Change Streamer Flow Control Consensus Timeout Proportion",
     "sectionTitle": "Change Streamer Flow Control Consensus Timeout Proportion",
@@ -9598,7 +9626,7 @@
     "kind": "section"
   },
   {
-    "id": "681-zero-cache-config#change-streamer-flow-control-slow-subscriber-grace-period-seconds",
+    "id": "683-zero-cache-config#change-streamer-flow-control-slow-subscriber-grace-period-seconds",
     "title": "zero-cache Config",
     "searchTitle": "Change Streamer Flow Control Slow Subscriber Grace Period Seconds",
     "sectionTitle": "Change Streamer Flow Control Slow Subscriber Grace Period Seconds",
@@ -9608,7 +9636,7 @@
     "kind": "section"
   },
   {
-    "id": "682-zero-cache-config#change-streamer-port",
+    "id": "684-zero-cache-config#change-streamer-port",
     "title": "zero-cache Config",
     "searchTitle": "Change Streamer Port",
     "sectionTitle": "Change Streamer Port",
@@ -9618,7 +9646,7 @@
     "kind": "section"
   },
   {
-    "id": "683-zero-cache-config#change-streamer-secret",
+    "id": "685-zero-cache-config#change-streamer-secret",
     "title": "zero-cache Config",
     "searchTitle": "Change Streamer Secret",
     "sectionTitle": "Change Streamer Secret",
@@ -9628,7 +9656,7 @@
     "kind": "section"
   },
   {
-    "id": "684-zero-cache-config#change-streamer-startup-delay-ms",
+    "id": "686-zero-cache-config#change-streamer-startup-delay-ms",
     "title": "zero-cache Config",
     "searchTitle": "Change Streamer Startup Delay (ms)",
     "sectionTitle": "Change Streamer Startup Delay (ms)",
@@ -9638,7 +9666,7 @@
     "kind": "section"
   },
   {
-    "id": "685-zero-cache-config#change-streamer-uri",
+    "id": "687-zero-cache-config#change-streamer-uri",
     "title": "zero-cache Config",
     "searchTitle": "Change Streamer URI",
     "sectionTitle": "Change Streamer URI",
@@ -9648,7 +9676,7 @@
     "kind": "section"
   },
   {
-    "id": "686-zero-cache-config#change-tls-ca",
+    "id": "688-zero-cache-config#change-tls-ca",
     "title": "zero-cache Config",
     "searchTitle": "Change TLS CA",
     "sectionTitle": "Change TLS CA",
@@ -9658,7 +9686,7 @@
     "kind": "section"
   },
   {
-    "id": "687-zero-cache-config#change-tls-servername",
+    "id": "689-zero-cache-config#change-tls-servername",
     "title": "zero-cache Config",
     "searchTitle": "Change TLS Servername",
     "sectionTitle": "Change TLS Servername",
@@ -9668,7 +9696,7 @@
     "kind": "section"
   },
   {
-    "id": "688-zero-cache-config#cvr-db",
+    "id": "690-zero-cache-config#cvr-db",
     "title": "zero-cache Config",
     "searchTitle": "CVR DB",
     "sectionTitle": "CVR DB",
@@ -9678,7 +9706,7 @@
     "kind": "section"
   },
   {
-    "id": "689-zero-cache-config#cvr-garbage-collection-inactivity-threshold-hours",
+    "id": "691-zero-cache-config#cvr-garbage-collection-inactivity-threshold-hours",
     "title": "zero-cache Config",
     "searchTitle": "CVR Garbage Collection Inactivity Threshold Hours",
     "sectionTitle": "CVR Garbage Collection Inactivity Threshold Hours",
@@ -9688,7 +9716,7 @@
     "kind": "section"
   },
   {
-    "id": "690-zero-cache-config#cvr-garbage-collection-initial-batch-size",
+    "id": "692-zero-cache-config#cvr-garbage-collection-initial-batch-size",
     "title": "zero-cache Config",
     "searchTitle": "CVR Garbage Collection Initial Batch Size",
     "sectionTitle": "CVR Garbage Collection Initial Batch Size",
@@ -9698,7 +9726,7 @@
     "kind": "section"
   },
   {
-    "id": "691-zero-cache-config#cvr-garbage-collection-initial-interval-seconds",
+    "id": "693-zero-cache-config#cvr-garbage-collection-initial-interval-seconds",
     "title": "zero-cache Config",
     "searchTitle": "CVR Garbage Collection Initial Interval Seconds",
     "sectionTitle": "CVR Garbage Collection Initial Interval Seconds",
@@ -9708,7 +9736,7 @@
     "kind": "section"
   },
   {
-    "id": "692-zero-cache-config#cvr-max-connections",
+    "id": "694-zero-cache-config#cvr-max-connections",
     "title": "zero-cache Config",
     "searchTitle": "CVR Max Connections",
     "sectionTitle": "CVR Max Connections",
@@ -9718,7 +9746,7 @@
     "kind": "section"
   },
   {
-    "id": "693-zero-cache-config#cvr-tls-ca",
+    "id": "695-zero-cache-config#cvr-tls-ca",
     "title": "zero-cache Config",
     "searchTitle": "CVR TLS CA",
     "sectionTitle": "CVR TLS CA",
@@ -9728,7 +9756,7 @@
     "kind": "section"
   },
   {
-    "id": "694-zero-cache-config#cvr-tls-servername",
+    "id": "696-zero-cache-config#cvr-tls-servername",
     "title": "zero-cache Config",
     "searchTitle": "CVR TLS Servername",
     "sectionTitle": "CVR TLS Servername",
@@ -9738,7 +9766,7 @@
     "kind": "section"
   },
   {
-    "id": "695-zero-cache-config#db-tls-verify",
+    "id": "697-zero-cache-config#db-tls-verify",
     "title": "zero-cache Config",
     "searchTitle": "DB TLS Verify",
     "sectionTitle": "DB TLS Verify",
@@ -9748,7 +9776,7 @@
     "kind": "section"
   },
   {
-    "id": "696-zero-cache-config#enable-heapz",
+    "id": "698-zero-cache-config#enable-heapz",
     "title": "zero-cache Config",
     "searchTitle": "Enable Heapz",
     "sectionTitle": "Enable Heapz",
@@ -9758,7 +9786,7 @@
     "kind": "section"
   },
   {
-    "id": "697-zero-cache-config#enable-query-planner",
+    "id": "699-zero-cache-config#enable-query-planner",
     "title": "zero-cache Config",
     "searchTitle": "Enable Query Planner",
     "sectionTitle": "Enable Query Planner",
@@ -9768,7 +9796,7 @@
     "kind": "section"
   },
   {
-    "id": "698-zero-cache-config#enable-crud-mutations",
+    "id": "700-zero-cache-config#enable-crud-mutations",
     "title": "zero-cache Config",
     "searchTitle": "Enable CRUD Mutations",
     "sectionTitle": "Enable CRUD Mutations",
@@ -9778,7 +9806,7 @@
     "kind": "section"
   },
   {
-    "id": "699-zero-cache-config#enable-telemetry",
+    "id": "701-zero-cache-config#enable-telemetry",
     "title": "zero-cache Config",
     "searchTitle": "Enable Telemetry",
     "sectionTitle": "Enable Telemetry",
@@ -9788,7 +9816,7 @@
     "kind": "section"
   },
   {
-    "id": "700-zero-cache-config#initial-sync-table-copy-workers",
+    "id": "702-zero-cache-config#initial-sync-table-copy-workers",
     "title": "zero-cache Config",
     "searchTitle": "Initial Sync Table Copy Workers",
     "sectionTitle": "Initial Sync Table Copy Workers",
@@ -9798,7 +9826,7 @@
     "kind": "section"
   },
   {
-    "id": "701-zero-cache-config#lazy-startup",
+    "id": "703-zero-cache-config#lazy-startup",
     "title": "zero-cache Config",
     "searchTitle": "Lazy Startup",
     "sectionTitle": "Lazy Startup",
@@ -9808,7 +9836,7 @@
     "kind": "section"
   },
   {
-    "id": "702-zero-cache-config#litestream-backup-url",
+    "id": "704-zero-cache-config#litestream-backup-url",
     "title": "zero-cache Config",
     "searchTitle": "Litestream Backup URL",
     "sectionTitle": "Litestream Backup URL",
@@ -9818,7 +9846,7 @@
     "kind": "section"
   },
   {
-    "id": "703-zero-cache-config#litestream-endpoint",
+    "id": "705-zero-cache-config#litestream-endpoint",
     "title": "zero-cache Config",
     "searchTitle": "Litestream Endpoint",
     "sectionTitle": "Litestream Endpoint",
@@ -9828,7 +9856,7 @@
     "kind": "section"
   },
   {
-    "id": "704-zero-cache-config#litestream-checkpoint-threshold-mb",
+    "id": "706-zero-cache-config#litestream-checkpoint-threshold-mb",
     "title": "zero-cache Config",
     "searchTitle": "Litestream Checkpoint Threshold MB",
     "sectionTitle": "Litestream Checkpoint Threshold MB",
@@ -9838,7 +9866,7 @@
     "kind": "section"
   },
   {
-    "id": "705-zero-cache-config#litestream-config-path",
+    "id": "707-zero-cache-config#litestream-config-path",
     "title": "zero-cache Config",
     "searchTitle": "Litestream Config Path",
     "sectionTitle": "Litestream Config Path",
@@ -9848,7 +9876,7 @@
     "kind": "section"
   },
   {
-    "id": "706-zero-cache-config#litestream-config-path-v5",
+    "id": "708-zero-cache-config#litestream-config-path-v5",
     "title": "zero-cache Config",
     "searchTitle": "Litestream Config Path V5",
     "sectionTitle": "Litestream Config Path V5",
@@ -9858,7 +9886,7 @@
     "kind": "section"
   },
   {
-    "id": "707-zero-cache-config#litestream-executable",
+    "id": "709-zero-cache-config#litestream-executable",
     "title": "zero-cache Config",
     "searchTitle": "Litestream Executable",
     "sectionTitle": "Litestream Executable",
@@ -9868,7 +9896,7 @@
     "kind": "section"
   },
   {
-    "id": "708-zero-cache-config#litestream-v5-executable",
+    "id": "710-zero-cache-config#litestream-v5-executable",
     "title": "zero-cache Config",
     "searchTitle": "Litestream V5 Executable",
     "sectionTitle": "Litestream V5 Executable",
@@ -9878,7 +9906,7 @@
     "kind": "section"
   },
   {
-    "id": "709-zero-cache-config#litestream-restore-using-v5",
+    "id": "711-zero-cache-config#litestream-restore-using-v5",
     "title": "zero-cache Config",
     "searchTitle": "Litestream Restore Using V5",
     "sectionTitle": "Litestream Restore Using V5",
@@ -9888,7 +9916,7 @@
     "kind": "section"
   },
   {
-    "id": "710-zero-cache-config#litestream-backup-using-v5",
+    "id": "712-zero-cache-config#litestream-backup-using-v5",
     "title": "zero-cache Config",
     "searchTitle": "Litestream Backup Using V5",
     "sectionTitle": "Litestream Backup Using V5",
@@ -9898,7 +9926,7 @@
     "kind": "section"
   },
   {
-    "id": "711-zero-cache-config#litestream-incremental-backup-interval-minutes",
+    "id": "713-zero-cache-config#litestream-incremental-backup-interval-minutes",
     "title": "zero-cache Config",
     "searchTitle": "Litestream Incremental Backup Interval Minutes",
     "sectionTitle": "Litestream Incremental Backup Interval Minutes",
@@ -9908,7 +9936,7 @@
     "kind": "section"
   },
   {
-    "id": "712-zero-cache-config#litestream-incremental-backup-interval-seconds",
+    "id": "714-zero-cache-config#litestream-incremental-backup-interval-seconds",
     "title": "zero-cache Config",
     "searchTitle": "Litestream Incremental Backup Interval Seconds",
     "sectionTitle": "Litestream Incremental Backup Interval Seconds",
@@ -9918,7 +9946,7 @@
     "kind": "section"
   },
   {
-    "id": "713-zero-cache-config#litestream-maximum-checkpoint-page-count",
+    "id": "715-zero-cache-config#litestream-maximum-checkpoint-page-count",
     "title": "zero-cache Config",
     "searchTitle": "Litestream Maximum Checkpoint Page Count",
     "sectionTitle": "Litestream Maximum Checkpoint Page Count",
@@ -9928,7 +9956,7 @@
     "kind": "section"
   },
   {
-    "id": "714-zero-cache-config#litestream-multipart-concurrency",
+    "id": "716-zero-cache-config#litestream-multipart-concurrency",
     "title": "zero-cache Config",
     "searchTitle": "Litestream Multipart Concurrency",
     "sectionTitle": "Litestream Multipart Concurrency",
@@ -9938,7 +9966,7 @@
     "kind": "section"
   },
   {
-    "id": "715-zero-cache-config#litestream-multipart-size",
+    "id": "717-zero-cache-config#litestream-multipart-size",
     "title": "zero-cache Config",
     "searchTitle": "Litestream Multipart Size",
     "sectionTitle": "Litestream Multipart Size",
@@ -9948,7 +9976,7 @@
     "kind": "section"
   },
   {
-    "id": "716-zero-cache-config#litestream-log-level",
+    "id": "718-zero-cache-config#litestream-log-level",
     "title": "zero-cache Config",
     "searchTitle": "Litestream Log Level",
     "sectionTitle": "Litestream Log Level",
@@ -9958,7 +9986,7 @@
     "kind": "section"
   },
   {
-    "id": "717-zero-cache-config#litestream-port",
+    "id": "719-zero-cache-config#litestream-port",
     "title": "zero-cache Config",
     "searchTitle": "Litestream Port",
     "sectionTitle": "Litestream Port",
@@ -9968,7 +9996,7 @@
     "kind": "section"
   },
   {
-    "id": "718-zero-cache-config#litestream-region",
+    "id": "720-zero-cache-config#litestream-region",
     "title": "zero-cache Config",
     "searchTitle": "Litestream Region",
     "sectionTitle": "Litestream Region",
@@ -9978,7 +10006,7 @@
     "kind": "section"
   },
   {
-    "id": "719-zero-cache-config#litestream-restore-parallelism",
+    "id": "721-zero-cache-config#litestream-restore-parallelism",
     "title": "zero-cache Config",
     "searchTitle": "Litestream Restore Parallelism",
     "sectionTitle": "Litestream Restore Parallelism",
@@ -9988,7 +10016,7 @@
     "kind": "section"
   },
   {
-    "id": "720-zero-cache-config#litestream-snapshot-backup-interval-hours",
+    "id": "722-zero-cache-config#litestream-snapshot-backup-interval-hours",
     "title": "zero-cache Config",
     "searchTitle": "Litestream Snapshot Backup Interval Hours",
     "sectionTitle": "Litestream Snapshot Backup Interval Hours",
@@ -9998,7 +10026,7 @@
     "kind": "section"
   },
   {
-    "id": "721-zero-cache-config#log-format",
+    "id": "723-zero-cache-config#log-format",
     "title": "zero-cache Config",
     "searchTitle": "Log Format",
     "sectionTitle": "Log Format",
@@ -10008,7 +10036,7 @@
     "kind": "section"
   },
   {
-    "id": "722-zero-cache-config#log-ivm-sampling",
+    "id": "724-zero-cache-config#log-ivm-sampling",
     "title": "zero-cache Config",
     "searchTitle": "Log IVM Sampling",
     "sectionTitle": "Log IVM Sampling",
@@ -10018,7 +10046,7 @@
     "kind": "section"
   },
   {
-    "id": "723-zero-cache-config#log-level",
+    "id": "725-zero-cache-config#log-level",
     "title": "zero-cache Config",
     "searchTitle": "Log Level",
     "sectionTitle": "Log Level",
@@ -10028,7 +10056,7 @@
     "kind": "section"
   },
   {
-    "id": "724-zero-cache-config#log-slow-hydrate-threshold",
+    "id": "726-zero-cache-config#log-slow-hydrate-threshold",
     "title": "zero-cache Config",
     "searchTitle": "Log Slow Hydrate Threshold",
     "sectionTitle": "Log Slow Hydrate Threshold",
@@ -10038,7 +10066,7 @@
     "kind": "section"
   },
   {
-    "id": "725-zero-cache-config#log-slow-row-threshold",
+    "id": "727-zero-cache-config#log-slow-row-threshold",
     "title": "zero-cache Config",
     "searchTitle": "Log Slow Row Threshold",
     "sectionTitle": "Log Slow Row Threshold",
@@ -10048,7 +10076,7 @@
     "kind": "section"
   },
   {
-    "id": "726-zero-cache-config#mutate-api-key",
+    "id": "728-zero-cache-config#mutate-api-key",
     "title": "zero-cache Config",
     "searchTitle": "Mutate API Key",
     "sectionTitle": "Mutate API Key",
@@ -10058,7 +10086,7 @@
     "kind": "section"
   },
   {
-    "id": "727-zero-cache-config#mutate-allowed-client-headers",
+    "id": "729-zero-cache-config#mutate-allowed-client-headers",
     "title": "zero-cache Config",
     "searchTitle": "Mutate Allowed Client Headers",
     "sectionTitle": "Mutate Allowed Client Headers",
@@ -10068,7 +10096,7 @@
     "kind": "section"
   },
   {
-    "id": "728-zero-cache-config#mutate-allowed-request-headers",
+    "id": "730-zero-cache-config#mutate-allowed-request-headers",
     "title": "zero-cache Config",
     "searchTitle": "Mutate Allowed Request Headers",
     "sectionTitle": "Mutate Allowed Request Headers",
@@ -10078,7 +10106,7 @@
     "kind": "section"
   },
   {
-    "id": "729-zero-cache-config#mutate-forward-cookies",
+    "id": "731-zero-cache-config#mutate-forward-cookies",
     "title": "zero-cache Config",
     "searchTitle": "Mutate Forward Cookies",
     "sectionTitle": "Mutate Forward Cookies",
@@ -10088,7 +10116,7 @@
     "kind": "section"
   },
   {
-    "id": "730-zero-cache-config#mutate-url",
+    "id": "732-zero-cache-config#mutate-url",
     "title": "zero-cache Config",
     "searchTitle": "Mutate URL",
     "sectionTitle": "Mutate URL",
@@ -10098,7 +10126,7 @@
     "kind": "section"
   },
   {
-    "id": "731-zero-cache-config#number-of-sync-workers",
+    "id": "733-zero-cache-config#number-of-sync-workers",
     "title": "zero-cache Config",
     "searchTitle": "Number of Sync Workers",
     "sectionTitle": "Number of Sync Workers",
@@ -10108,7 +10136,7 @@
     "kind": "section"
   },
   {
-    "id": "732-zero-cache-config#operator-password",
+    "id": "734-zero-cache-config#operator-password",
     "title": "zero-cache Config",
     "searchTitle": "Operator Password",
     "sectionTitle": "Operator Password",
@@ -10118,7 +10146,7 @@
     "kind": "section"
   },
   {
-    "id": "733-zero-cache-config#per-user-mutation-limit-max",
+    "id": "735-zero-cache-config#per-user-mutation-limit-max",
     "title": "zero-cache Config",
     "searchTitle": "Per User Mutation Limit Max",
     "sectionTitle": "Per User Mutation Limit Max",
@@ -10128,7 +10156,7 @@
     "kind": "section"
   },
   {
-    "id": "734-zero-cache-config#per-user-mutation-limit-window-ms",
+    "id": "736-zero-cache-config#per-user-mutation-limit-window-ms",
     "title": "zero-cache Config",
     "searchTitle": "Per User Mutation Limit Window (ms)",
     "sectionTitle": "Per User Mutation Limit Window (ms)",
@@ -10138,7 +10166,7 @@
     "kind": "section"
   },
   {
-    "id": "735-zero-cache-config#pg-replication-slot-failover",
+    "id": "737-zero-cache-config#pg-replication-slot-failover",
     "title": "zero-cache Config",
     "searchTitle": "PG Replication Slot Failover",
     "sectionTitle": "PG Replication Slot Failover",
@@ -10148,7 +10176,7 @@
     "kind": "section"
   },
   {
-    "id": "736-zero-cache-config#port",
+    "id": "738-zero-cache-config#port",
     "title": "zero-cache Config",
     "searchTitle": "Port",
     "sectionTitle": "Port",
@@ -10158,7 +10186,7 @@
     "kind": "section"
   },
   {
-    "id": "737-zero-cache-config#pre-drain-delay-ms",
+    "id": "739-zero-cache-config#pre-drain-delay-ms",
     "title": "zero-cache Config",
     "searchTitle": "Pre-Drain Delay (ms)",
     "sectionTitle": "Pre-Drain Delay (ms)",
@@ -10168,7 +10196,7 @@
     "kind": "section"
   },
   {
-    "id": "738-zero-cache-config#query-api-key",
+    "id": "740-zero-cache-config#query-api-key",
     "title": "zero-cache Config",
     "searchTitle": "Query API Key",
     "sectionTitle": "Query API Key",
@@ -10178,7 +10206,7 @@
     "kind": "section"
   },
   {
-    "id": "739-zero-cache-config#query-allowed-client-headers",
+    "id": "741-zero-cache-config#query-allowed-client-headers",
     "title": "zero-cache Config",
     "searchTitle": "Query Allowed Client Headers",
     "sectionTitle": "Query Allowed Client Headers",
@@ -10188,7 +10216,7 @@
     "kind": "section"
   },
   {
-    "id": "740-zero-cache-config#query-allowed-request-headers",
+    "id": "742-zero-cache-config#query-allowed-request-headers",
     "title": "zero-cache Config",
     "searchTitle": "Query Allowed Request Headers",
     "sectionTitle": "Query Allowed Request Headers",
@@ -10198,7 +10226,7 @@
     "kind": "section"
   },
   {
-    "id": "741-zero-cache-config#query-forward-cookies",
+    "id": "743-zero-cache-config#query-forward-cookies",
     "title": "zero-cache Config",
     "searchTitle": "Query Forward Cookies",
     "sectionTitle": "Query Forward Cookies",
@@ -10208,7 +10236,7 @@
     "kind": "section"
   },
   {
-    "id": "742-zero-cache-config#query-hydration-stats",
+    "id": "744-zero-cache-config#query-hydration-stats",
     "title": "zero-cache Config",
     "searchTitle": "Query Hydration Stats",
     "sectionTitle": "Query Hydration Stats",
@@ -10218,7 +10246,7 @@
     "kind": "section"
   },
   {
-    "id": "743-zero-cache-config#query-url",
+    "id": "745-zero-cache-config#query-url",
     "title": "zero-cache Config",
     "searchTitle": "Query URL",
     "sectionTitle": "Query URL",
@@ -10228,7 +10256,7 @@
     "kind": "section"
   },
   {
-    "id": "744-zero-cache-config#replica-file",
+    "id": "746-zero-cache-config#replica-file",
     "title": "zero-cache Config",
     "searchTitle": "Replica File",
     "sectionTitle": "Replica File",
@@ -10238,7 +10266,7 @@
     "kind": "section"
   },
   {
-    "id": "745-zero-cache-config#replica-vacuum-interval-hours",
+    "id": "747-zero-cache-config#replica-vacuum-interval-hours",
     "title": "zero-cache Config",
     "searchTitle": "Replica Vacuum Interval Hours",
     "sectionTitle": "Replica Vacuum Interval Hours",
@@ -10248,7 +10276,7 @@
     "kind": "section"
   },
   {
-    "id": "746-zero-cache-config#replication-lag-initial-readiness-threshold-ms",
+    "id": "748-zero-cache-config#replication-lag-initial-readiness-threshold-ms",
     "title": "zero-cache Config",
     "searchTitle": "Replication Lag Initial Readiness Threshold (ms)",
     "sectionTitle": "Replication Lag Initial Readiness Threshold (ms)",
@@ -10258,7 +10286,7 @@
     "kind": "section"
   },
   {
-    "id": "747-zero-cache-config#replication-lag-max-readiness-delay-ms",
+    "id": "749-zero-cache-config#replication-lag-max-readiness-delay-ms",
     "title": "zero-cache Config",
     "searchTitle": "Replication Lag Max Readiness Delay (ms)",
     "sectionTitle": "Replication Lag Max Readiness Delay (ms)",
@@ -10268,7 +10296,7 @@
     "kind": "section"
   },
   {
-    "id": "748-zero-cache-config#replication-lag-report-interval-ms",
+    "id": "750-zero-cache-config#replication-lag-report-interval-ms",
     "title": "zero-cache Config",
     "searchTitle": "Replication Lag Report Interval (ms)",
     "sectionTitle": "Replication Lag Report Interval (ms)",
@@ -10278,7 +10306,7 @@
     "kind": "section"
   },
   {
-    "id": "749-zero-cache-config#server-version",
+    "id": "751-zero-cache-config#server-version",
     "title": "zero-cache Config",
     "searchTitle": "Server Version",
     "sectionTitle": "Server Version",
@@ -10288,7 +10316,7 @@
     "kind": "section"
   },
   {
-    "id": "750-zero-cache-config#shadow-sync-enabled",
+    "id": "752-zero-cache-config#shadow-sync-enabled",
     "title": "zero-cache Config",
     "searchTitle": "Shadow Sync Enabled",
     "sectionTitle": "Shadow Sync Enabled",
@@ -10298,7 +10326,7 @@
     "kind": "section"
   },
   {
-    "id": "751-zero-cache-config#shadow-sync-interval-hours",
+    "id": "753-zero-cache-config#shadow-sync-interval-hours",
     "title": "zero-cache Config",
     "searchTitle": "Shadow Sync Interval Hours",
     "sectionTitle": "Shadow Sync Interval Hours",
@@ -10308,7 +10336,7 @@
     "kind": "section"
   },
   {
-    "id": "752-zero-cache-config#shadow-sync-sample-rate",
+    "id": "754-zero-cache-config#shadow-sync-sample-rate",
     "title": "zero-cache Config",
     "searchTitle": "Shadow Sync Sample Rate",
     "sectionTitle": "Shadow Sync Sample Rate",
@@ -10318,7 +10346,7 @@
     "kind": "section"
   },
   {
-    "id": "753-zero-cache-config#shadow-sync-max-rows-per-table",
+    "id": "755-zero-cache-config#shadow-sync-max-rows-per-table",
     "title": "zero-cache Config",
     "searchTitle": "Shadow Sync Max Rows Per Table",
     "sectionTitle": "Shadow Sync Max Rows Per Table",
@@ -10328,7 +10356,7 @@
     "kind": "section"
   },
   {
-    "id": "754-zero-cache-config#storage-db-temp-dir",
+    "id": "756-zero-cache-config#storage-db-temp-dir",
     "title": "zero-cache Config",
     "searchTitle": "Storage DB Temp Dir",
     "sectionTitle": "Storage DB Temp Dir",
@@ -10338,7 +10366,7 @@
     "kind": "section"
   },
   {
-    "id": "755-zero-cache-config#task-id",
+    "id": "757-zero-cache-config#task-id",
     "title": "zero-cache Config",
     "searchTitle": "Task ID",
     "sectionTitle": "Task ID",
@@ -10348,7 +10376,7 @@
     "kind": "section"
   },
   {
-    "id": "756-zero-cache-config#upstream-max-connections",
+    "id": "758-zero-cache-config#upstream-max-connections",
     "title": "zero-cache Config",
     "searchTitle": "Upstream Max Connections",
     "sectionTitle": "Upstream Max Connections",
@@ -10358,7 +10386,7 @@
     "kind": "section"
   },
   {
-    "id": "757-zero-cache-config#upstream-pg-high-availability-replication",
+    "id": "759-zero-cache-config#upstream-pg-high-availability-replication",
     "title": "zero-cache Config",
     "searchTitle": "Upstream PG High Availability Replication",
     "sectionTitle": "Upstream PG High Availability Replication",
@@ -10368,7 +10396,7 @@
     "kind": "section"
   },
   {
-    "id": "758-zero-cache-config#upstream-pg-replication-slot-failover",
+    "id": "760-zero-cache-config#upstream-pg-replication-slot-failover",
     "title": "zero-cache Config",
     "searchTitle": "Upstream PG Replication Slot Failover",
     "sectionTitle": "Upstream PG Replication Slot Failover",
@@ -10378,7 +10406,7 @@
     "kind": "section"
   },
   {
-    "id": "759-zero-cache-config#upstream-pg-replication-slot-per-replica",
+    "id": "761-zero-cache-config#upstream-pg-replication-slot-per-replica",
     "title": "zero-cache Config",
     "searchTitle": "Upstream PG Replication Slot Per Replica",
     "sectionTitle": "Upstream PG Replication Slot Per Replica",
@@ -10388,7 +10416,7 @@
     "kind": "section"
   },
   {
-    "id": "760-zero-cache-config#upstream-pg-stream-inbound-timeout",
+    "id": "762-zero-cache-config#upstream-pg-stream-inbound-timeout",
     "title": "zero-cache Config",
     "searchTitle": "Upstream PG Stream Inbound Timeout",
     "sectionTitle": "Upstream PG Stream Inbound Timeout",
@@ -10398,7 +10426,7 @@
     "kind": "section"
   },
   {
-    "id": "761-zero-cache-config#upstream-tls-ca",
+    "id": "763-zero-cache-config#upstream-tls-ca",
     "title": "zero-cache Config",
     "searchTitle": "Upstream TLS CA",
     "sectionTitle": "Upstream TLS CA",
@@ -10408,7 +10436,7 @@
     "kind": "section"
   },
   {
-    "id": "762-zero-cache-config#upstream-tls-servername",
+    "id": "764-zero-cache-config#upstream-tls-servername",
     "title": "zero-cache Config",
     "searchTitle": "Upstream TLS Servername",
     "sectionTitle": "Upstream TLS Servername",
@@ -10418,7 +10446,7 @@
     "kind": "section"
   },
   {
-    "id": "763-zero-cache-config#view-syncer-hydration-budget-ms",
+    "id": "765-zero-cache-config#view-syncer-hydration-budget-ms",
     "title": "zero-cache Config",
     "searchTitle": "View Syncer Hydration Budget (ms)",
     "sectionTitle": "View Syncer Hydration Budget (ms)",
@@ -10428,7 +10456,7 @@
     "kind": "section"
   },
   {
-    "id": "764-zero-cache-config#view-syncer-query-hydration-timeout-ms",
+    "id": "766-zero-cache-config#view-syncer-query-hydration-timeout-ms",
     "title": "zero-cache Config",
     "searchTitle": "View Syncer Query Hydration Timeout (ms)",
     "sectionTitle": "View Syncer Query Hydration Timeout (ms)",
@@ -10438,7 +10466,7 @@
     "kind": "section"
   },
   {
-    "id": "765-zero-cache-config#websocket-compression",
+    "id": "767-zero-cache-config#websocket-compression",
     "title": "zero-cache Config",
     "searchTitle": "Websocket Compression",
     "sectionTitle": "Websocket Compression",
@@ -10448,7 +10476,7 @@
     "kind": "section"
   },
   {
-    "id": "766-zero-cache-config#websocket-compression-options",
+    "id": "768-zero-cache-config#websocket-compression-options",
     "title": "zero-cache Config",
     "searchTitle": "Websocket Compression Options",
     "sectionTitle": "Websocket Compression Options",
@@ -10458,7 +10486,7 @@
     "kind": "section"
   },
   {
-    "id": "767-zero-cache-config#websocket-max-payload-bytes",
+    "id": "769-zero-cache-config#websocket-max-payload-bytes",
     "title": "zero-cache Config",
     "searchTitle": "Websocket Max Payload Bytes",
     "sectionTitle": "Websocket Max Payload Bytes",
@@ -10468,7 +10496,7 @@
     "kind": "section"
   },
   {
-    "id": "768-zero-cache-config#yield-threshold-ms",
+    "id": "770-zero-cache-config#yield-threshold-ms",
     "title": "zero-cache Config",
     "searchTitle": "Yield Threshold (ms)",
     "sectionTitle": "Yield Threshold (ms)",
@@ -10478,7 +10506,7 @@
     "kind": "section"
   },
   {
-    "id": "769-zero-cache-config#deprecated-flags",
+    "id": "771-zero-cache-config#deprecated-flags",
     "title": "zero-cache Config",
     "searchTitle": "Deprecated Flags",
     "sectionTitle": "Deprecated Flags",
@@ -10488,7 +10516,7 @@
     "kind": "section"
   },
   {
-    "id": "770-zero-cache-config#change-db",
+    "id": "772-zero-cache-config#change-db",
     "title": "zero-cache Config",
     "searchTitle": "Change DB",
     "sectionTitle": "Change DB",
@@ -10498,7 +10526,7 @@
     "kind": "section"
   },
   {
-    "id": "771-zero-cache-config#change-max-connections",
+    "id": "773-zero-cache-config#change-max-connections",
     "title": "zero-cache Config",
     "searchTitle": "Change Max Connections",
     "sectionTitle": "Change Max Connections",
@@ -10508,7 +10536,7 @@
     "kind": "section"
   },
   {
-    "id": "772-zero-cache-config#change-streamer-mode",
+    "id": "774-zero-cache-config#change-streamer-mode",
     "title": "zero-cache Config",
     "searchTitle": "Change Streamer Mode",
     "sectionTitle": "Change Streamer Mode",
@@ -10518,7 +10546,7 @@
     "kind": "section"
   },
   {
-    "id": "773-zero-cache-config#change-streamer-pg-change-log-enabled",
+    "id": "775-zero-cache-config#change-streamer-pg-change-log-enabled",
     "title": "zero-cache Config",
     "searchTitle": "Change Streamer PG Change Log Enabled",
     "sectionTitle": "Change Streamer PG Change Log Enabled",
@@ -10528,7 +10556,7 @@
     "kind": "section"
   },
   {
-    "id": "774-zero-cache-config#change-streamer-sqlite-change-log-mode",
+    "id": "776-zero-cache-config#change-streamer-sqlite-change-log-mode",
     "title": "zero-cache Config",
     "searchTitle": "Change Streamer SQLite Change Log Mode",
     "sectionTitle": "Change Streamer SQLite Change Log Mode",
@@ -10538,7 +10566,7 @@
     "kind": "section"
   },
   {
-    "id": "775-zero-cache-config#change-streamer-sqlite-change-log-read-percent",
+    "id": "777-zero-cache-config#change-streamer-sqlite-change-log-read-percent",
     "title": "zero-cache Config",
     "searchTitle": "Change Streamer SQLite Change Log Read Percent",
     "sectionTitle": "Change Streamer SQLite Change Log Read Percent",
@@ -10548,7 +10576,7 @@
     "kind": "section"
   },
   {
-    "id": "776-zero-cache-config#change-streamer-sqlite-change-log-cold-read-percent",
+    "id": "778-zero-cache-config#change-streamer-sqlite-change-log-cold-read-percent",
     "title": "zero-cache Config",
     "searchTitle": "Change Streamer SQLite Change Log Cold Read Percent",
     "sectionTitle": "Change Streamer SQLite Change Log Cold Read Percent",
@@ -10558,7 +10586,7 @@
     "kind": "section"
   },
   {
-    "id": "777-zero-cache-config#change-streamer-sqlite-change-log-compare-percent",
+    "id": "779-zero-cache-config#change-streamer-sqlite-change-log-compare-percent",
     "title": "zero-cache Config",
     "searchTitle": "Change Streamer SQLite Change Log Compare Percent",
     "sectionTitle": "Change Streamer SQLite Change Log Compare Percent",
@@ -10568,7 +10596,7 @@
     "kind": "section"
   },
   {
-    "id": "778-zero-cache-config#litestream-minimum-checkpoint-page-count",
+    "id": "780-zero-cache-config#litestream-minimum-checkpoint-page-count",
     "title": "zero-cache Config",
     "searchTitle": "Litestream Minimum Checkpoint Page Count",
     "sectionTitle": "Litestream Minimum Checkpoint Page Count",
@@ -10578,7 +10606,7 @@
     "kind": "section"
   },
   {
-    "id": "779-zero-cache-config#auth-jwk",
+    "id": "781-zero-cache-config#auth-jwk",
     "title": "zero-cache Config",
     "searchTitle": "Auth JWK",
     "sectionTitle": "Auth JWK",
@@ -10588,7 +10616,7 @@
     "kind": "section"
   },
   {
-    "id": "780-zero-cache-config#auth-jwks-url",
+    "id": "782-zero-cache-config#auth-jwks-url",
     "title": "zero-cache Config",
     "searchTitle": "Auth JWKS URL",
     "sectionTitle": "Auth JWKS URL",
@@ -10598,7 +10626,7 @@
     "kind": "section"
   },
   {
-    "id": "781-zero-cache-config#auth-secret",
+    "id": "783-zero-cache-config#auth-secret",
     "title": "zero-cache Config",
     "searchTitle": "Auth Secret",
     "sectionTitle": "Auth Secret",
@@ -10746,7 +10774,7 @@
     "kind": "page"
   },
   {
-    "id": "782-zql#create-a-builder",
+    "id": "784-zql#create-a-builder",
     "title": "ZQL",
     "searchTitle": "Create a Builder",
     "sectionTitle": "Create a Builder",
@@ -10756,7 +10784,7 @@
     "kind": "section"
   },
   {
-    "id": "783-zql#select",
+    "id": "785-zql#select",
     "title": "ZQL",
     "searchTitle": "Select",
     "sectionTitle": "Select",
@@ -10766,7 +10794,7 @@
     "kind": "section"
   },
   {
-    "id": "784-zql#ordering",
+    "id": "786-zql#ordering",
     "title": "ZQL",
     "searchTitle": "Ordering",
     "sectionTitle": "Ordering",
@@ -10776,7 +10804,7 @@
     "kind": "section"
   },
   {
-    "id": "785-zql#limit",
+    "id": "787-zql#limit",
     "title": "ZQL",
     "searchTitle": "Limit",
     "sectionTitle": "Limit",
@@ -10786,7 +10814,7 @@
     "kind": "section"
   },
   {
-    "id": "786-zql#paging",
+    "id": "788-zql#paging",
     "title": "ZQL",
     "searchTitle": "Paging",
     "sectionTitle": "Paging",
@@ -10796,7 +10824,7 @@
     "kind": "section"
   },
   {
-    "id": "787-zql#getting-a-single-result",
+    "id": "789-zql#getting-a-single-result",
     "title": "ZQL",
     "searchTitle": "Getting a Single Result",
     "sectionTitle": "Getting a Single Result",
@@ -10806,7 +10834,7 @@
     "kind": "section"
   },
   {
-    "id": "788-zql#relationships",
+    "id": "790-zql#relationships",
     "title": "ZQL",
     "searchTitle": "Relationships",
     "sectionTitle": "Relationships",
@@ -10816,7 +10844,7 @@
     "kind": "section"
   },
   {
-    "id": "789-zql#refining-relationships",
+    "id": "791-zql#refining-relationships",
     "title": "ZQL",
     "searchTitle": "Refining Relationships",
     "sectionTitle": "Refining Relationships",
@@ -10826,7 +10854,7 @@
     "kind": "section"
   },
   {
-    "id": "790-zql#nested-relationships",
+    "id": "792-zql#nested-relationships",
     "title": "ZQL",
     "searchTitle": "Nested Relationships",
     "sectionTitle": "Nested Relationships",
@@ -10836,7 +10864,7 @@
     "kind": "section"
   },
   {
-    "id": "791-zql#where",
+    "id": "793-zql#where",
     "title": "ZQL",
     "searchTitle": "Where",
     "sectionTitle": "Where",
@@ -10846,7 +10874,7 @@
     "kind": "section"
   },
   {
-    "id": "792-zql#comparison-operators",
+    "id": "794-zql#comparison-operators",
     "title": "ZQL",
     "searchTitle": "Comparison Operators",
     "sectionTitle": "Comparison Operators",
@@ -10856,7 +10884,7 @@
     "kind": "section"
   },
   {
-    "id": "793-zql#equals-is-the-default-comparison-operator",
+    "id": "795-zql#equals-is-the-default-comparison-operator",
     "title": "ZQL",
     "searchTitle": "Equals is the Default Comparison Operator",
     "sectionTitle": "Equals is the Default Comparison Operator",
@@ -10866,7 +10894,7 @@
     "kind": "section"
   },
   {
-    "id": "794-zql#comparing-to-null",
+    "id": "796-zql#comparing-to-null",
     "title": "ZQL",
     "searchTitle": "Comparing to null",
     "sectionTitle": "Comparing to null",
@@ -10876,7 +10904,7 @@
     "kind": "section"
   },
   {
-    "id": "795-zql#comparing-to-undefined",
+    "id": "797-zql#comparing-to-undefined",
     "title": "ZQL",
     "searchTitle": "Comparing to undefined",
     "sectionTitle": "Comparing to undefined",
@@ -10886,7 +10914,7 @@
     "kind": "section"
   },
   {
-    "id": "796-zql#compound-filters",
+    "id": "798-zql#compound-filters",
     "title": "ZQL",
     "searchTitle": "Compound Filters",
     "sectionTitle": "Compound Filters",
@@ -10896,7 +10924,7 @@
     "kind": "section"
   },
   {
-    "id": "797-zql#comparing-literal-values",
+    "id": "799-zql#comparing-literal-values",
     "title": "ZQL",
     "searchTitle": "Comparing Literal Values",
     "sectionTitle": "Comparing Literal Values",
@@ -10906,7 +10934,7 @@
     "kind": "section"
   },
   {
-    "id": "798-zql#json-filters",
+    "id": "800-zql#json-filters",
     "title": "ZQL",
     "searchTitle": "JSON Filters",
     "sectionTitle": "JSON Filters",
@@ -10916,7 +10944,7 @@
     "kind": "section"
   },
   {
-    "id": "799-zql#comparisons-are-type-strict",
+    "id": "801-zql#comparisons-are-type-strict",
     "title": "ZQL",
     "searchTitle": "Comparisons Are Type-Strict",
     "sectionTitle": "Comparisons Are Type-Strict",
@@ -10926,7 +10954,7 @@
     "kind": "section"
   },
   {
-    "id": "800-zql#missing-values",
+    "id": "802-zql#missing-values",
     "title": "ZQL",
     "searchTitle": "Missing Values",
     "sectionTitle": "Missing Values",
@@ -10936,7 +10964,7 @@
     "kind": "section"
   },
   {
-    "id": "801-zql#relationship-filters",
+    "id": "803-zql#relationship-filters",
     "title": "ZQL",
     "searchTitle": "Relationship Filters",
     "sectionTitle": "Relationship Filters",
@@ -10946,7 +10974,7 @@
     "kind": "section"
   },
   {
-    "id": "802-zql#aggregates",
+    "id": "804-zql#aggregates",
     "title": "ZQL",
     "searchTitle": "Aggregates",
     "sectionTitle": "Aggregates",
@@ -10956,7 +10984,7 @@
     "kind": "section"
   },
   {
-    "id": "803-zql#json-path-aggregates",
+    "id": "805-zql#json-path-aggregates",
     "title": "ZQL",
     "searchTitle": "JSON Path Aggregates",
     "sectionTitle": "JSON Path Aggregates",
@@ -10966,7 +10994,7 @@
     "kind": "section"
   },
   {
-    "id": "804-zql#distinct",
+    "id": "806-zql#distinct",
     "title": "ZQL",
     "searchTitle": "Distinct",
     "sectionTitle": "Distinct",
@@ -10976,7 +11004,7 @@
     "kind": "section"
   },
   {
-    "id": "805-zql#group-by",
+    "id": "807-zql#group-by",
     "title": "ZQL",
     "searchTitle": "Group By",
     "sectionTitle": "Group By",
@@ -10986,7 +11014,7 @@
     "kind": "section"
   },
   {
-    "id": "806-zql#type-helpers",
+    "id": "808-zql#type-helpers",
     "title": "ZQL",
     "searchTitle": "Type Helpers",
     "sectionTitle": "Type Helpers",
@@ -10996,7 +11024,7 @@
     "kind": "section"
   },
   {
-    "id": "807-zql#planning",
+    "id": "809-zql#planning",
     "title": "ZQL",
     "searchTitle": "Planning",
     "sectionTitle": "Planning",
@@ -11006,7 +11034,7 @@
     "kind": "section"
   },
   {
-    "id": "808-zql#inspecting-query-plans",
+    "id": "810-zql#inspecting-query-plans",
     "title": "ZQL",
     "searchTitle": "Inspecting Query Plans",
     "sectionTitle": "Inspecting Query Plans",
@@ -11016,7 +11044,7 @@
     "kind": "section"
   },
   {
-    "id": "809-zql#manually-flipping-joins",
+    "id": "811-zql#manually-flipping-joins",
     "title": "ZQL",
     "searchTitle": "Manually Flipping Joins",
     "sectionTitle": "Manually Flipping Joins",
@@ -11026,7 +11054,7 @@
     "kind": "section"
   },
   {
-    "id": "810-zql#scalar-subqueries",
+    "id": "812-zql#scalar-subqueries",
     "title": "ZQL",
     "searchTitle": "Scalar Subqueries",
     "sectionTitle": "Scalar Subqueries",
@@ -11036,7 +11064,7 @@
     "kind": "section"
   },
   {
-    "id": "811-zql#why-it-matters",
+    "id": "813-zql#why-it-matters",
     "title": "ZQL",
     "searchTitle": "Why It Matters",
     "sectionTitle": "Why It Matters",
@@ -11046,7 +11074,7 @@
     "kind": "section"
   },
   {
-    "id": "812-zql#trade-offs",
+    "id": "814-zql#trade-offs",
     "title": "ZQL",
     "searchTitle": "Trade-offs",
     "sectionTitle": "Trade-offs",
@@ -11056,7 +11084,7 @@
     "kind": "section"
   },
   {
-    "id": "813-zql#future-work",
+    "id": "815-zql#future-work",
     "title": "ZQL",
     "searchTitle": "Future Work",
     "sectionTitle": "Future Work",

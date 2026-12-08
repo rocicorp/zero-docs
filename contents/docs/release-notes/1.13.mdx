@@ -20,6 +20,31 @@ Zero 1.13 adds high-availability replication, automatic database certificate ver
 - [**API wait diagnostics:**](/docs/otel#zerosync) New metrics help distinguish sync delays caused by your API from other delays. Zero also logs API calls that take two seconds or more, including retries.
 - [**Replication diagnostics:**](/docs/otel#replication-logs) Slow SQLite operations now include their SQL in the logs. Zero also warns about slow replica writes and records when transactions arrive, making replication delays easier to investigate.
 
+## Performance
+
+### Syncing Changes
+
+In a benchmark with 100 clients watching discussion threads and posts, Zero 1.13 reduced p95 sync latency by about **20%** at 75 new posts per second.
+
+<BenchmarkComparisonChart
+  title="Discussion Threads and Posts"
+  description="Measured on M5 Pro. Lower is better."
+  previousLabel="Zero 1.12"
+  currentLabel="Zero 1.13"
+  unit="ms"
+  higherIsBetter={false}
+  precision={2}
+  valuePrecision={1}
+  height={180}
+  data={[
+    {
+      name: 'p95 sync latency',
+      previous: 778.9,
+      current: 619.5
+    }
+  ]}
+/>
+
 ## Fixes
 
 - [Empty `and()` and `or()` conditions could generate invalid SQL in server-side queries.](https://github.com/rocicorp/mono/pull/6743) (thanks [@connormharris](https://github.com/connormharris)!)

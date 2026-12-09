@@ -38,10 +38,10 @@ In a benchmark with 100 clients watching discussion threads and posts, Zero 1.13
   height={180}
   data={[
     {
-      name: 'p95 sync latency',
+      name: "p95 sync latency",
       previous: 778.9,
-      current: 619.5
-    }
+      current: 619.5,
+    },
   ]}
 />
 
@@ -82,42 +82,3 @@ Before upgrading a self-hosted deployment:
 To keep the previous replication and backup behavior, apply the [legacy configuration](/docs/zero-cache-config#litestream-restore-using-v5) before upgrading.
 
 After running HA, returning to legacy replication requires rebuilding the Postgres change log from a backup. Keep access to the change DB, and leave slot-per-replica and v5 backups enabled during the transition. Follow the [rollback instructions](/docs/self-host#rolling-back-high-availability-replication) to avoid an unnecessary full resync.
-
-### Database Certificates
-
-Connections to [known provider hosts](/docs/connecting-to-postgres#tls) now verify certificates by default. This includes URLs with `sslmode=require`, `prefer`, `allow`, or no `sslmode`. Explicit `sslmode=no-verify` and `sslmode=disable` still take precedence.
-
-If verification fails, check the certificate and hostname. Private databases and proxies may need [CA or server-name settings](/docs/connecting-to-postgres#private-certificates-and-proxies).
-
-For a gradual rollout, set `ZERO_DB_TLS_VERIFY=log` to log certificate checks without the new automatic enforcement. Verification explicitly requested by your URL or TLS settings still applies.
-
-### Postgres Keys and Existing Data
-
-The corrected date, timestamp, and float encodings do not rewrite existing replica data. Non-key values are corrected on update or resync. **Rebuild the replica from Postgres** if its keys include:
-
-- Timestamps just before 1970 or dates in years 1–99 that were populated by replication.
-- `float4` keys, or timestamp keys affected by microsecond rounding during initial sync.
-- Composite primary keys where an unpublished generated column caused rows to merge.
-
-First let pending client mutations reach the server, then follow [Rebuilding from Postgres](/docs/debug/replication#rebuilding-from-postgres). Restoring the same backup will preserve the affected values.
-
-There are also changes to which keys Zero can use:
-
-- Non-primary deferrable unique constraints no longer provide a client key on a fresh replica. Existing replicas retain the old index until resynced.
-- Unique indexes containing `numeric`, `time`, or `timetz`, including arrays and domains over them, become non-unique on the replica unless they are the primary key or replica identity. Choose keys whose values stay distinct after conversion.
-- An unpublished generated primary-key column makes Zero use `REPLICA IDENTITY FULL`. The table still needs a usable unique index for client sync.
-- Rows with `NaN`, `Infinity`, or `-Infinity` in their replica key are skipped with a warning, including infinite dates and timestamps. Replace these keys with finite values. Existing rows can remain until updated, deleted, or resynced.
-
-See [Postgres key requirements](/docs/postgres-support#primary-keys) before changing keys or rebuilding a replica.
-
-### Schema Migrations
-
-Attaching, detaching, or dropping a partition now rereads the entire parent table to update the replica. Truncating a partition published through its root remains unsupported. See [partitioned tables](/docs/postgres-support#partitioned-tables).
-
-Adding a column can also reread existing rows when its default changes representation in the replica. This includes dates and some `numeric` and `real` defaults. Allow for this database load when planning migrations. See [column defaults](/docs/postgres-support#column-defaults).
-
-### JSON Aggregates and Arrays
-
-`min()` and `max()` over JSON paths now put strings before numbers. With values `10`, `20`, and `"30"`, the minimum is now `"30"` and the maximum is `20`. Strings use UTF-8 byte ordering on both client and server. Use consistently typed values when you need numeric results. See [JSON path aggregates](/docs/zql#json-path-aggregates).
-
-For Postgres `json[]` and `jsonb[]` columns, server-side `tx.mutate` now writes JavaScript `null` elements as JSON null rather than SQL NULL. Zero reads both as `null`, but SQL can distinguish them. Use [server-side SQL](/docs/mutators#dropping-down-to-raw-sql) if you need SQL NULL elements. This does not affect arrays inside JSON documents.

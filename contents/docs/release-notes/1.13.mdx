@@ -17,6 +17,7 @@ Zero 1.13 adds high-availability replication, automatic database certificate ver
 
 - [**High-availability replication:**](/docs/self-host#high-availability-replication) Multiple replication-managers can now serve view-syncers at the same time. During a deployment, a replacement manager can catch up while the others keep serving. If a manager fails, view-syncers can reconnect to another.
 - [**Database TLS verification:**](/docs/connecting-to-postgres#tls) Zero now verifies database certificates and hostnames automatically for known Postgres providers, including RDS, Supabase, and Neon. New configuration options support private certificates and connections through proxies.
+- [**Database checks:**](/docs/connecting-to-postgres#checking-your-database) The new `zero-db-check` command checks database connections, TLS certificates, and replication setup, and returns a JSON report.
 - [**API wait diagnostics:**](/docs/otel#zerosync) New metrics help distinguish sync delays caused by your API from other delays. Zero also logs API calls that take two seconds or more, including retries.
 - [**Replication diagnostics:**](/docs/otel#replication-logs) Slow SQLite operations now include their SQL in the logs. Zero also warns about slow replica writes and records when transactions arrive, making replication delays easier to investigate.
 
@@ -38,15 +39,16 @@ In a benchmark with 100 clients watching discussion threads and posts, Zero 1.13
   height={180}
   data={[
     {
-      name: "p95 sync latency",
+      name: 'p95 sync latency',
       previous: 778.9,
-      current: 619.5,
-    },
+      current: 619.5
+    }
   ]}
 />
 
 ## Fixes
 
+- [Multiline environment variables and CLI options, including PEM certificates, could be truncated at the first line.](https://github.com/rocicorp/mono/commit/b92a8feb4e86f63357aff37cd8035ab311140dca)
 - [Empty `and()` and `or()` conditions could generate invalid SQL in server-side queries.](https://github.com/rocicorp/mono/pull/6743) (thanks [@connormharris](https://github.com/connormharris)!)
 - [Zero clients could fail to start in Hermes and older browsers without `Promise.withResolvers`.](https://github.com/rocicorp/mono/commit/9145ebbf9)
 - [Server mutators could write strings incorrectly in Postgres `json[]` and `jsonb[]` columns.](https://github.com/rocicorp/mono/commit/6d1965f6c)

@@ -20,6 +20,20 @@ Here are some common Postgres options and what we know about their support level
 | Render                   | ⚠️&nbsp;&nbsp;See [notes below](#render)                   |
 | Heroku                   | 🤷‍♂️&nbsp;&nbsp;No [event triggers](#event-triggers)         |
 
+## Checking Your Database
+
+Use `zero-db-check`, included in `@rocicorp/zero`, to check database connections, TLS certificates, and replication setup.
+
+Run it with the same database and TLS settings you use for `zero-cache`:
+
+```bash
+npx zero-db-check
+```
+
+It checks `ZERO_UPSTREAM_DB` and `ZERO_CVR_DB`, using the upstream database for both if `ZERO_CVR_DB` is unset. Upstream checks include replication connections, snapshot export, publications, and event triggers.
+
+The command writes a JSON report to stdout and logs to stderr. Inspect the report for failed checks. Replication probes use temporary replication slots and transactions that are rolled back.
+
 ## Event Triggers
 
 Zero uses Postgres “[Event Triggers](https://www.postgresql.org/docs/current/sql-createeventtrigger.html)” when possible to implement high-quality, efficient [schema migration](/docs/schema#schema-changes).

@@ -67,8 +67,6 @@ In a benchmark with 100 clients watching discussion threads and posts, Zero 1.13
 
 ## Breaking Changes
 
-Upgrade replication-managers, then view-syncers, then API servers and clients. When rolling back, roll clients back before servers, and view-syncers before replication-managers.
-
 ### Replication Defaults
 
 High-availability replication is enabled by default, even with a single manager. Each manager uses its own replication slot and SQLite change log instead of the shared Postgres change DB.

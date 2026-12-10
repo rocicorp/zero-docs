@@ -6421,7 +6421,7 @@
     "title": "Zero 1.13",
     "searchTitle": "Zero 1.13",
     "url": "/docs/release-notes/1.13",
-    "content": "Installation npm install @rocicorp/zero@1.13 Overview Zero 1.13 adds high-availability replication, automatic database certificate verification, and fixes for Postgres replication. Features High-availability replication: Multiple replication-managers can now serve view-syncers at the same time. During a deployment, a replacement manager can catch up while the others keep serving. If a manager fails, view-syncers can reconnect to another. Database TLS verification: Zero now verifies database certificates and hostnames automatically for known Postgres providers, including RDS, Supabase, and Neon. New configuration options support private certificates and connections through proxies. Database checks: The new zero-db-check command checks database connections, TLS certificates, and replication setup, and returns a JSON report. API wait diagnostics: New metrics help distinguish sync delays caused by your API from other delays. Zero also logs API calls that take two seconds or more, including retries. Replication diagnostics: Slow SQLite operations now include their SQL in the logs. Zero also warns about slow replica writes and records when transactions arrive, making replication delays easier to investigate. Performance Syncing Changes In a benchmark with 100 clients watching discussion threads and posts, Zero 1.13 reduced p95 sync latency by about 20% at 75 new posts per second. Fixes Multiline environment variables and CLI options, including PEM certificates, could be truncated at the first line. Empty and() and or() conditions could generate invalid SQL in server-side queries. (thanks @connormharris!) Zero clients could fail to start in Hermes and older browsers without Promise.withResolvers. Server mutators could write strings incorrectly in Postgres json[] and jsonb[] columns. Key columns named __proto__ could break replication and mutations. Floats, dates, timestamps, and JSON arrays could have different values after initial sync than after later updates. Time-zone offsets containing seconds could be replicated incorrectly. Attaching, detaching, or dropping a partition could leave stale rows in the replica. Schema changes using CASCADE could leave dropped columns in the replica. Changes to tables without published columns could fail replication. Large rows could use excessive memory during replication and catch-up. Replica startup could fail when Postgres could not export a large snapshot or the replica supplying its backup disappeared. Replication could stall during long replica setup or after backfill errors. Slow Postgres connections could time out too quickly. Each address now has five seconds to connect instead of 250 ms, within the same 30-second overall timeout. New client groups could fail with CVR databases originally created by Zero 0.22–0.24. Clients could fail to recover after losing their saved schema or an error while refreshing queries. Updated SQLite to fix commit failures and incorrect reads of -2^63. Updated the ws dependency and Docker runtime dependencies to patched versions. Breaking Changes Replication Defaults High-availability replication is enabled by default, even with a single manager. Each manager uses its own replication slot and SQLite change log instead of the shared Postgres change DB. Before upgrading a self-hosted deployment: For HA replication, configure view-syncers to connect to a replication-manager or private load balancer using ZERO_CHANGE_STREAMER_URI. Make sure your backup setup supports HA replication. HA backups require a compatible Litestream v5 executable, which is included in the official Zero Docker image. Remove the deprecated change-log flags from your launch scripts. To keep a non-HA deployment, follow Legacy Replication. Litestream v0.3.x backups and restores are deprecated; to retain them, apply the legacy backup configuration before upgrading.",
+    "content": "Installation npm install @rocicorp/zero@1.13 Overview Zero 1.13 adds high-availability replication, automatic database certificate verification, and fixes for Postgres replication. Features High-availability replication: Multiple replication-managers can now serve view-syncers at the same time. During a deployment, a replacement manager can catch up while the others keep serving. If a manager fails, view-syncers can reconnect to another. Database TLS verification: Zero now verifies database certificates and hostnames automatically for known Postgres providers, including RDS, Supabase, and Neon. New configuration options support private certificates and connections through proxies. Database checks: The new zero-db-check command checks database connections, TLS certificates, and replication setup, and returns a JSON report. API wait diagnostics: New metrics help distinguish sync delays caused by your API from other delays. Zero also logs API calls that take two seconds or more, including retries. Replication diagnostics: Slow SQLite operations now include their SQL in the logs. Zero also warns about slow replica writes and records when transactions arrive, making replication delays easier to investigate. Performance Syncing Changes In a benchmark with 100 clients watching discussion threads and posts, Zero 1.13 reduced p95 sync latency by about 20% at 75 new posts per second. Fixes Multiline environment variables and CLI options, including PEM certificates, could be truncated at the first line. Empty and() and or() conditions could generate invalid SQL in server-side queries. (thanks @connormharris!) Zero clients could fail to start in Hermes and older browsers without Promise.withResolvers. Server mutators could write strings incorrectly in Postgres json[] and jsonb[] columns. Key columns named __proto__ could break replication and mutations. Floats, dates, timestamps, and JSON arrays could have different values after initial sync than after later updates. Time-zone offsets containing seconds could be replicated incorrectly. Attaching, detaching, or dropping a partition could leave stale rows in the replica. Schema changes using CASCADE could leave dropped columns in the replica. Changes to tables without published columns could fail replication. Large rows could use excessive memory during replication and catch-up. Replica startup could fail when Postgres could not export a large snapshot or the replica supplying its backup disappeared. Replication could stall during long replica setup or after backfill errors. Slow Postgres connections could time out too quickly. Each address now has five seconds to connect instead of 250 ms, within the same 30-second overall timeout. New client groups could fail with CVR databases originally created by Zero 0.22–0.24. Clients could fail to recover after losing their saved schema or an error while refreshing queries. Updated SQLite to fix commit failures and incorrect reads of -2^63. Updated the ws dependency and Docker runtime dependencies to patched versions. Breaking Changes Replication Defaults High-availability replication is enabled by default, even with a single manager. Each manager uses its own replication slot and SQLite change log instead of the shared Postgres change DB. Before upgrading a self-hosted deployment: Configure view-syncers to connect to a replication-manager or private load balancer using ZERO_CHANGE_STREAMER_URI. Ensure ZERO_LITESTREAM_BACKUP_URL ends with /, for example s3://acme-zero-backups/v1/. All replication-managers should use the same folder URL. Make sure your backup setup supports HA replication. HA backups require a compatible Litestream v5 executable, which is included in the official Zero Docker image. Allow local disk space for each manager's replica and change log, plus enough Postgres replication slots and WAL storage for managers that overlap during deployments. Remove the unsupported change-log flags from your launch scripts. To get failover, run at least two replication-managers, each with its own local replica storage. See High Availability Replication for the deployment requirements. To keep a non-HA deployment, follow Legacy Replication. Litestream v0.3.x backups and restores are deprecated; to retain them, apply the legacy backup configuration before upgrading. Database Certificates Connections to known hosted Postgres providers now verify TLS certificates and hostnames by default. A connection that previously worked without verification may fail after upgrading. Use zero-db-check with your deployment's database settings before rolling out the upgrade. See Database TLS for certificate and proxy configuration.",
     "headings": [
       {
         "text": "Installation",
@@ -6454,6 +6454,10 @@
       {
         "text": "Replication Defaults",
         "id": "replication-defaults"
+      },
+      {
+        "text": "Database Certificates",
+        "id": "database-certificates"
       }
     ],
     "kind": "page"
@@ -6525,7 +6529,7 @@
     "sectionTitle": "Breaking Changes",
     "sectionId": "breaking-changes",
     "url": "/docs/release-notes/1.13",
-    "content": "Replication Defaults High-availability replication is enabled by default, even with a single manager. Each manager uses its own replication slot and SQLite change log instead of the shared Postgres change DB. Before upgrading a self-hosted deployment: For HA replication, configure view-syncers to connect to a replication-manager or private load balancer using ZERO_CHANGE_STREAMER_URI. Make sure your backup setup supports HA replication. HA backups require a compatible Litestream v5 executable, which is included in the official Zero Docker image. Remove the deprecated change-log flags from your launch scripts. To keep a non-HA deployment, follow Legacy Replication. Litestream v0.3.x backups and restores are deprecated; to retain them, apply the legacy backup configuration before upgrading.",
+    "content": "Replication Defaults High-availability replication is enabled by default, even with a single manager. Each manager uses its own replication slot and SQLite change log instead of the shared Postgres change DB. Before upgrading a self-hosted deployment: Configure view-syncers to connect to a replication-manager or private load balancer using ZERO_CHANGE_STREAMER_URI. Ensure ZERO_LITESTREAM_BACKUP_URL ends with /, for example s3://acme-zero-backups/v1/. All replication-managers should use the same folder URL. Make sure your backup setup supports HA replication. HA backups require a compatible Litestream v5 executable, which is included in the official Zero Docker image. Allow local disk space for each manager's replica and change log, plus enough Postgres replication slots and WAL storage for managers that overlap during deployments. Remove the unsupported change-log flags from your launch scripts. To get failover, run at least two replication-managers, each with its own local replica storage. See High Availability Replication for the deployment requirements. To keep a non-HA deployment, follow Legacy Replication. Litestream v0.3.x backups and restores are deprecated; to retain them, apply the legacy backup configuration before upgrading. Database Certificates Connections to known hosted Postgres providers now verify TLS certificates and hostnames by default. A connection that previously worked without verification may fail after upgrading. Use zero-db-check with your deployment's database settings before rolling out the upgrade. See Database TLS for certificate and proxy configuration.",
     "kind": "section"
   },
   {
@@ -6535,7 +6539,17 @@
     "sectionTitle": "Replication Defaults",
     "sectionId": "replication-defaults",
     "url": "/docs/release-notes/1.13",
-    "content": "High-availability replication is enabled by default, even with a single manager. Each manager uses its own replication slot and SQLite change log instead of the shared Postgres change DB. Before upgrading a self-hosted deployment: For HA replication, configure view-syncers to connect to a replication-manager or private load balancer using ZERO_CHANGE_STREAMER_URI. Make sure your backup setup supports HA replication. HA backups require a compatible Litestream v5 executable, which is included in the official Zero Docker image. Remove the deprecated change-log flags from your launch scripts. To keep a non-HA deployment, follow Legacy Replication. Litestream v0.3.x backups and restores are deprecated; to retain them, apply the legacy backup configuration before upgrading.",
+    "content": "High-availability replication is enabled by default, even with a single manager. Each manager uses its own replication slot and SQLite change log instead of the shared Postgres change DB. Before upgrading a self-hosted deployment: Configure view-syncers to connect to a replication-manager or private load balancer using ZERO_CHANGE_STREAMER_URI. Ensure ZERO_LITESTREAM_BACKUP_URL ends with /, for example s3://acme-zero-backups/v1/. All replication-managers should use the same folder URL. Make sure your backup setup supports HA replication. HA backups require a compatible Litestream v5 executable, which is included in the official Zero Docker image. Allow local disk space for each manager's replica and change log, plus enough Postgres replication slots and WAL storage for managers that overlap during deployments. Remove the unsupported change-log flags from your launch scripts. To get failover, run at least two replication-managers, each with its own local replica storage. See High Availability Replication for the deployment requirements. To keep a non-HA deployment, follow Legacy Replication. Litestream v0.3.x backups and restores are deprecated; to retain them, apply the legacy backup configuration before upgrading.",
+    "kind": "section"
+  },
+  {
+    "id": "507-release-notes/1.13#database-certificates",
+    "title": "Zero 1.13",
+    "searchTitle": "Database Certificates",
+    "sectionTitle": "Database Certificates",
+    "sectionId": "database-certificates",
+    "url": "/docs/release-notes/1.13",
+    "content": "Connections to known hosted Postgres providers now verify TLS certificates and hostnames by default. A connection that previously worked without verification may fail after upgrading. Use zero-db-check with your deployment's database settings before rolling out the upgrade. See Database TLS for certificate and proxy configuration.",
     "kind": "section"
   },
   {
@@ -6569,7 +6583,7 @@
     "kind": "page"
   },
   {
-    "id": "507-release-notes/1.2#installation",
+    "id": "508-release-notes/1.2#installation",
     "title": "Zero 1.2",
     "searchTitle": "Installation",
     "sectionTitle": "Installation",
@@ -6579,7 +6593,7 @@
     "kind": "section"
   },
   {
-    "id": "508-release-notes/1.2#features",
+    "id": "509-release-notes/1.2#features",
     "title": "Zero 1.2",
     "searchTitle": "Features",
     "sectionTitle": "Features",
@@ -6589,7 +6603,7 @@
     "kind": "section"
   },
   {
-    "id": "509-release-notes/1.2#performance",
+    "id": "510-release-notes/1.2#performance",
     "title": "Zero 1.2",
     "searchTitle": "Performance",
     "sectionTitle": "Performance",
@@ -6599,7 +6613,7 @@
     "kind": "section"
   },
   {
-    "id": "510-release-notes/1.2#fixes",
+    "id": "511-release-notes/1.2#fixes",
     "title": "Zero 1.2",
     "searchTitle": "Fixes",
     "sectionTitle": "Fixes",
@@ -6609,7 +6623,7 @@
     "kind": "section"
   },
   {
-    "id": "511-release-notes/1.2#breaking-changes",
+    "id": "512-release-notes/1.2#breaking-changes",
     "title": "Zero 1.2",
     "searchTitle": "Breaking Changes",
     "sectionTitle": "Breaking Changes",
@@ -6649,7 +6663,7 @@
     "kind": "page"
   },
   {
-    "id": "512-release-notes/1.3#installation",
+    "id": "513-release-notes/1.3#installation",
     "title": "Zero 1.3",
     "searchTitle": "Installation",
     "sectionTitle": "Installation",
@@ -6659,7 +6673,7 @@
     "kind": "section"
   },
   {
-    "id": "513-release-notes/1.3#features",
+    "id": "514-release-notes/1.3#features",
     "title": "Zero 1.3",
     "searchTitle": "Features",
     "sectionTitle": "Features",
@@ -6669,7 +6683,7 @@
     "kind": "section"
   },
   {
-    "id": "514-release-notes/1.3#performance",
+    "id": "515-release-notes/1.3#performance",
     "title": "Zero 1.3",
     "searchTitle": "Performance",
     "sectionTitle": "Performance",
@@ -6679,7 +6693,7 @@
     "kind": "section"
   },
   {
-    "id": "515-release-notes/1.3#fixes",
+    "id": "516-release-notes/1.3#fixes",
     "title": "Zero 1.3",
     "searchTitle": "Fixes",
     "sectionTitle": "Fixes",
@@ -6689,7 +6703,7 @@
     "kind": "section"
   },
   {
-    "id": "516-release-notes/1.3#breaking-changes",
+    "id": "517-release-notes/1.3#breaking-changes",
     "title": "Zero 1.3",
     "searchTitle": "Breaking Changes",
     "sectionTitle": "Breaking Changes",
@@ -6737,7 +6751,7 @@
     "kind": "page"
   },
   {
-    "id": "517-release-notes/1.4#installation",
+    "id": "518-release-notes/1.4#installation",
     "title": "Zero 1.4",
     "searchTitle": "Installation",
     "sectionTitle": "Installation",
@@ -6747,7 +6761,7 @@
     "kind": "section"
   },
   {
-    "id": "518-release-notes/1.4#upgrading",
+    "id": "519-release-notes/1.4#upgrading",
     "title": "Zero 1.4",
     "searchTitle": "Upgrading",
     "sectionTitle": "Upgrading",
@@ -6757,7 +6771,7 @@
     "kind": "section"
   },
   {
-    "id": "519-release-notes/1.4#userid-anon",
+    "id": "520-release-notes/1.4#userid-anon",
     "title": "Zero 1.4",
     "searchTitle": "userID: \"anon\"",
     "sectionTitle": "userID: \"anon\"",
@@ -6767,7 +6781,7 @@
     "kind": "section"
   },
   {
-    "id": "520-release-notes/1.4#features",
+    "id": "521-release-notes/1.4#features",
     "title": "Zero 1.4",
     "searchTitle": "Features",
     "sectionTitle": "Features",
@@ -6777,7 +6791,7 @@
     "kind": "section"
   },
   {
-    "id": "521-release-notes/1.4#performance",
+    "id": "522-release-notes/1.4#performance",
     "title": "Zero 1.4",
     "searchTitle": "Performance",
     "sectionTitle": "Performance",
@@ -6787,7 +6801,7 @@
     "kind": "section"
   },
   {
-    "id": "522-release-notes/1.4#fixes",
+    "id": "523-release-notes/1.4#fixes",
     "title": "Zero 1.4",
     "searchTitle": "Fixes",
     "sectionTitle": "Fixes",
@@ -6797,7 +6811,7 @@
     "kind": "section"
   },
   {
-    "id": "523-release-notes/1.4#breaking-changes",
+    "id": "524-release-notes/1.4#breaking-changes",
     "title": "Zero 1.4",
     "searchTitle": "Breaking Changes",
     "sectionTitle": "Breaking Changes",
@@ -6849,7 +6863,7 @@
     "kind": "page"
   },
   {
-    "id": "524-release-notes/1.5#installation",
+    "id": "525-release-notes/1.5#installation",
     "title": "Zero 1.5",
     "searchTitle": "Installation",
     "sectionTitle": "Installation",
@@ -6859,7 +6873,7 @@
     "kind": "section"
   },
   {
-    "id": "525-release-notes/1.5#upgrading",
+    "id": "526-release-notes/1.5#upgrading",
     "title": "Zero 1.5",
     "searchTitle": "Upgrading",
     "sectionTitle": "Upgrading",
@@ -6869,7 +6883,7 @@
     "kind": "section"
   },
   {
-    "id": "526-release-notes/1.5#authenticated-client-groups",
+    "id": "527-release-notes/1.5#authenticated-client-groups",
     "title": "Zero 1.5",
     "searchTitle": "Authenticated Client Groups",
     "sectionTitle": "Authenticated Client Groups",
@@ -6879,7 +6893,7 @@
     "kind": "section"
   },
   {
-    "id": "527-release-notes/1.5#deploy-order",
+    "id": "528-release-notes/1.5#deploy-order",
     "title": "Zero 1.5",
     "searchTitle": "Deploy Order",
     "sectionTitle": "Deploy Order",
@@ -6889,7 +6903,7 @@
     "kind": "section"
   },
   {
-    "id": "528-release-notes/1.5#features",
+    "id": "529-release-notes/1.5#features",
     "title": "Zero 1.5",
     "searchTitle": "Features",
     "sectionTitle": "Features",
@@ -6899,7 +6913,7 @@
     "kind": "section"
   },
   {
-    "id": "529-release-notes/1.5#performance",
+    "id": "530-release-notes/1.5#performance",
     "title": "Zero 1.5",
     "searchTitle": "Performance",
     "sectionTitle": "Performance",
@@ -6909,7 +6923,7 @@
     "kind": "section"
   },
   {
-    "id": "530-release-notes/1.5#fixes",
+    "id": "531-release-notes/1.5#fixes",
     "title": "Zero 1.5",
     "searchTitle": "Fixes",
     "sectionTitle": "Fixes",
@@ -6919,7 +6933,7 @@
     "kind": "section"
   },
   {
-    "id": "531-release-notes/1.5#breaking-changes",
+    "id": "532-release-notes/1.5#breaking-changes",
     "title": "Zero 1.5",
     "searchTitle": "Breaking Changes",
     "sectionTitle": "Breaking Changes",
@@ -6967,7 +6981,7 @@
     "kind": "page"
   },
   {
-    "id": "532-release-notes/1.6#installation",
+    "id": "533-release-notes/1.6#installation",
     "title": "Zero 1.6",
     "searchTitle": "Installation",
     "sectionTitle": "Installation",
@@ -6977,7 +6991,7 @@
     "kind": "section"
   },
   {
-    "id": "533-release-notes/1.6#upgrading",
+    "id": "534-release-notes/1.6#upgrading",
     "title": "Zero 1.6",
     "searchTitle": "Upgrading",
     "sectionTitle": "Upgrading",
@@ -6987,7 +7001,7 @@
     "kind": "section"
   },
   {
-    "id": "534-release-notes/1.6#planetscale-failover",
+    "id": "535-release-notes/1.6#planetscale-failover",
     "title": "Zero 1.6",
     "searchTitle": "PlanetScale Failover",
     "sectionTitle": "PlanetScale Failover",
@@ -6997,7 +7011,7 @@
     "kind": "section"
   },
   {
-    "id": "535-release-notes/1.6#features",
+    "id": "536-release-notes/1.6#features",
     "title": "Zero 1.6",
     "searchTitle": "Features",
     "sectionTitle": "Features",
@@ -7007,7 +7021,7 @@
     "kind": "section"
   },
   {
-    "id": "536-release-notes/1.6#performance",
+    "id": "537-release-notes/1.6#performance",
     "title": "Zero 1.6",
     "searchTitle": "Performance",
     "sectionTitle": "Performance",
@@ -7017,7 +7031,7 @@
     "kind": "section"
   },
   {
-    "id": "537-release-notes/1.6#fixes",
+    "id": "538-release-notes/1.6#fixes",
     "title": "Zero 1.6",
     "searchTitle": "Fixes",
     "sectionTitle": "Fixes",
@@ -7027,7 +7041,7 @@
     "kind": "section"
   },
   {
-    "id": "538-release-notes/1.6#breaking-changes",
+    "id": "539-release-notes/1.6#breaking-changes",
     "title": "Zero 1.6",
     "searchTitle": "Breaking Changes",
     "sectionTitle": "Breaking Changes",
@@ -7079,7 +7093,7 @@
     "kind": "page"
   },
   {
-    "id": "539-release-notes/1.7#installation",
+    "id": "540-release-notes/1.7#installation",
     "title": "Zero 1.7",
     "searchTitle": "Installation",
     "sectionTitle": "Installation",
@@ -7089,7 +7103,7 @@
     "kind": "section"
   },
   {
-    "id": "540-release-notes/1.7#overview",
+    "id": "541-release-notes/1.7#overview",
     "title": "Zero 1.7",
     "searchTitle": "Overview",
     "sectionTitle": "Overview",
@@ -7099,7 +7113,7 @@
     "kind": "section"
   },
   {
-    "id": "541-release-notes/1.7#features",
+    "id": "542-release-notes/1.7#features",
     "title": "Zero 1.7",
     "searchTitle": "Features",
     "sectionTitle": "Features",
@@ -7109,7 +7123,7 @@
     "kind": "section"
   },
   {
-    "id": "542-release-notes/1.7#performance",
+    "id": "543-release-notes/1.7#performance",
     "title": "Zero 1.7",
     "searchTitle": "Performance",
     "sectionTitle": "Performance",
@@ -7119,7 +7133,7 @@
     "kind": "section"
   },
   {
-    "id": "543-release-notes/1.7#replication",
+    "id": "544-release-notes/1.7#replication",
     "title": "Zero 1.7",
     "searchTitle": "Replication",
     "sectionTitle": "Replication",
@@ -7129,7 +7143,7 @@
     "kind": "section"
   },
   {
-    "id": "544-release-notes/1.7#flipped-exists-queries",
+    "id": "545-release-notes/1.7#flipped-exists-queries",
     "title": "Zero 1.7",
     "searchTitle": "Flipped Exists Queries",
     "sectionTitle": "Flipped Exists Queries",
@@ -7139,7 +7153,7 @@
     "kind": "section"
   },
   {
-    "id": "545-release-notes/1.7#fixes",
+    "id": "546-release-notes/1.7#fixes",
     "title": "Zero 1.7",
     "searchTitle": "Fixes",
     "sectionTitle": "Fixes",
@@ -7149,7 +7163,7 @@
     "kind": "section"
   },
   {
-    "id": "546-release-notes/1.7#breaking-changes",
+    "id": "547-release-notes/1.7#breaking-changes",
     "title": "Zero 1.7",
     "searchTitle": "Breaking Changes",
     "sectionTitle": "Breaking Changes",
@@ -7205,7 +7219,7 @@
     "kind": "page"
   },
   {
-    "id": "547-release-notes/1.8#installation",
+    "id": "548-release-notes/1.8#installation",
     "title": "Zero 1.8",
     "searchTitle": "Installation",
     "sectionTitle": "Installation",
@@ -7215,7 +7229,7 @@
     "kind": "section"
   },
   {
-    "id": "548-release-notes/1.8#overview",
+    "id": "549-release-notes/1.8#overview",
     "title": "Zero 1.8",
     "searchTitle": "Overview",
     "sectionTitle": "Overview",
@@ -7225,7 +7239,7 @@
     "kind": "section"
   },
   {
-    "id": "549-release-notes/1.8#features",
+    "id": "550-release-notes/1.8#features",
     "title": "Zero 1.8",
     "searchTitle": "Features",
     "sectionTitle": "Features",
@@ -7235,7 +7249,7 @@
     "kind": "section"
   },
   {
-    "id": "550-release-notes/1.8#performance",
+    "id": "551-release-notes/1.8#performance",
     "title": "Zero 1.8",
     "searchTitle": "Performance",
     "sectionTitle": "Performance",
@@ -7245,7 +7259,7 @@
     "kind": "section"
   },
   {
-    "id": "551-release-notes/1.8#replicating-large-transactions",
+    "id": "552-release-notes/1.8#replicating-large-transactions",
     "title": "Zero 1.8",
     "searchTitle": "Replicating Large Transactions",
     "sectionTitle": "Replicating Large Transactions",
@@ -7255,7 +7269,7 @@
     "kind": "section"
   },
   {
-    "id": "552-release-notes/1.8#maintaining-limit-queries",
+    "id": "553-release-notes/1.8#maintaining-limit-queries",
     "title": "Zero 1.8",
     "searchTitle": "Maintaining limit() Queries",
     "sectionTitle": "Maintaining limit() Queries",
@@ -7265,7 +7279,7 @@
     "kind": "section"
   },
   {
-    "id": "553-release-notes/1.8#client-side-hydration",
+    "id": "554-release-notes/1.8#client-side-hydration",
     "title": "Zero 1.8",
     "searchTitle": "Client-Side Hydration",
     "sectionTitle": "Client-Side Hydration",
@@ -7275,7 +7289,7 @@
     "kind": "section"
   },
   {
-    "id": "554-release-notes/1.8#fixes",
+    "id": "555-release-notes/1.8#fixes",
     "title": "Zero 1.8",
     "searchTitle": "Fixes",
     "sectionTitle": "Fixes",
@@ -7285,7 +7299,7 @@
     "kind": "section"
   },
   {
-    "id": "555-release-notes/1.8#breaking-changes",
+    "id": "556-release-notes/1.8#breaking-changes",
     "title": "Zero 1.8",
     "searchTitle": "Breaking Changes",
     "sectionTitle": "Breaking Changes",
@@ -7329,7 +7343,7 @@
     "kind": "page"
   },
   {
-    "id": "556-release-notes/1.9#installation",
+    "id": "557-release-notes/1.9#installation",
     "title": "Zero 1.9",
     "searchTitle": "Installation",
     "sectionTitle": "Installation",
@@ -7339,7 +7353,7 @@
     "kind": "section"
   },
   {
-    "id": "557-release-notes/1.9#overview",
+    "id": "558-release-notes/1.9#overview",
     "title": "Zero 1.9",
     "searchTitle": "Overview",
     "sectionTitle": "Overview",
@@ -7349,7 +7363,7 @@
     "kind": "section"
   },
   {
-    "id": "558-release-notes/1.9#features",
+    "id": "559-release-notes/1.9#features",
     "title": "Zero 1.9",
     "searchTitle": "Features",
     "sectionTitle": "Features",
@@ -7359,7 +7373,7 @@
     "kind": "section"
   },
   {
-    "id": "559-release-notes/1.9#performance",
+    "id": "560-release-notes/1.9#performance",
     "title": "Zero 1.9",
     "searchTitle": "Performance",
     "sectionTitle": "Performance",
@@ -7369,7 +7383,7 @@
     "kind": "section"
   },
   {
-    "id": "560-release-notes/1.9#cold-mutation-latency",
+    "id": "561-release-notes/1.9#cold-mutation-latency",
     "title": "Zero 1.9",
     "searchTitle": "Cold Mutation Latency",
     "sectionTitle": "Cold Mutation Latency",
@@ -7379,7 +7393,7 @@
     "kind": "section"
   },
   {
-    "id": "561-release-notes/1.9#fixes",
+    "id": "562-release-notes/1.9#fixes",
     "title": "Zero 1.9",
     "searchTitle": "Fixes",
     "sectionTitle": "Fixes",
@@ -7416,7 +7430,7 @@
     "kind": "page"
   },
   {
-    "id": "562-reporting-bugs#zbugs",
+    "id": "563-reporting-bugs#zbugs",
     "title": "Reporting Bugs",
     "searchTitle": "zbugs",
     "sectionTitle": "zbugs",
@@ -7426,7 +7440,7 @@
     "kind": "section"
   },
   {
-    "id": "563-reporting-bugs#discord",
+    "id": "564-reporting-bugs#discord",
     "title": "Reporting Bugs",
     "searchTitle": "Discord",
     "sectionTitle": "Discord",
@@ -7462,7 +7476,7 @@
     "kind": "page"
   },
   {
-    "id": "564-rest#pattern",
+    "id": "565-rest#pattern",
     "title": "REST",
     "searchTitle": "Pattern",
     "sectionTitle": "Pattern",
@@ -7472,7 +7486,7 @@
     "kind": "section"
   },
   {
-    "id": "565-rest#tanstack-start-example",
+    "id": "566-rest#tanstack-start-example",
     "title": "REST",
     "searchTitle": "TanStack Start Example",
     "sectionTitle": "TanStack Start Example",
@@ -7482,7 +7496,7 @@
     "kind": "section"
   },
   {
-    "id": "566-rest#openapi-generation",
+    "id": "567-rest#openapi-generation",
     "title": "REST",
     "searchTitle": "OpenAPI Generation",
     "sectionTitle": "OpenAPI Generation",
@@ -7492,7 +7506,7 @@
     "kind": "section"
   },
   {
-    "id": "567-rest#full-working-example",
+    "id": "568-rest#full-working-example",
     "title": "REST",
     "searchTitle": "Full Working Example",
     "sectionTitle": "Full Working Example",
@@ -7520,7 +7534,7 @@
     "kind": "page"
   },
   {
-    "id": "568-roadmap#q4-2025",
+    "id": "569-roadmap#q4-2025",
     "title": "Roadmap",
     "searchTitle": "Q4 2025",
     "sectionTitle": "Q4 2025",
@@ -7530,7 +7544,7 @@
     "kind": "section"
   },
   {
-    "id": "569-roadmap#beyond",
+    "id": "570-roadmap#beyond",
     "title": "Roadmap",
     "searchTitle": "Beyond",
     "sectionTitle": "Beyond",
@@ -7566,7 +7580,7 @@
     "kind": "page"
   },
   {
-    "id": "570-samples#gigabugs",
+    "id": "571-samples#gigabugs",
     "title": "Samples",
     "searchTitle": "Gigabugs",
     "sectionTitle": "Gigabugs",
@@ -7576,7 +7590,7 @@
     "kind": "section"
   },
   {
-    "id": "571-samples#ztunes",
+    "id": "572-samples#ztunes",
     "title": "Samples",
     "searchTitle": "ztunes",
     "sectionTitle": "ztunes",
@@ -7586,7 +7600,7 @@
     "kind": "section"
   },
   {
-    "id": "572-samples#zslack",
+    "id": "573-samples#zslack",
     "title": "Samples",
     "searchTitle": "zslack",
     "sectionTitle": "zslack",
@@ -7596,7 +7610,7 @@
     "kind": "section"
   },
   {
-    "id": "573-samples#zero-music",
+    "id": "574-samples#zero-music",
     "title": "Samples",
     "searchTitle": "zero-music",
     "sectionTitle": "zero-music",
@@ -7736,7 +7750,7 @@
     "kind": "page"
   },
   {
-    "id": "574-schema#generating-from-database",
+    "id": "575-schema#generating-from-database",
     "title": "Zero Schema",
     "searchTitle": "Generating from Database",
     "sectionTitle": "Generating from Database",
@@ -7746,7 +7760,7 @@
     "kind": "section"
   },
   {
-    "id": "575-schema#writing-by-hand",
+    "id": "576-schema#writing-by-hand",
     "title": "Zero Schema",
     "searchTitle": "Writing by Hand",
     "sectionTitle": "Writing by Hand",
@@ -7756,7 +7770,7 @@
     "kind": "section"
   },
   {
-    "id": "576-schema#table-schemas",
+    "id": "577-schema#table-schemas",
     "title": "Zero Schema",
     "searchTitle": "Table Schemas",
     "sectionTitle": "Table Schemas",
@@ -7766,7 +7780,7 @@
     "kind": "section"
   },
   {
-    "id": "577-schema#name-mapping",
+    "id": "578-schema#name-mapping",
     "title": "Zero Schema",
     "searchTitle": "Name Mapping",
     "sectionTitle": "Name Mapping",
@@ -7776,7 +7790,7 @@
     "kind": "section"
   },
   {
-    "id": "578-schema#multiple-schemas",
+    "id": "579-schema#multiple-schemas",
     "title": "Zero Schema",
     "searchTitle": "Multiple Schemas",
     "sectionTitle": "Multiple Schemas",
@@ -7786,7 +7800,7 @@
     "kind": "section"
   },
   {
-    "id": "579-schema#optional-columns",
+    "id": "580-schema#optional-columns",
     "title": "Zero Schema",
     "searchTitle": "Optional Columns",
     "sectionTitle": "Optional Columns",
@@ -7796,7 +7810,7 @@
     "kind": "section"
   },
   {
-    "id": "580-schema#enumerations",
+    "id": "581-schema#enumerations",
     "title": "Zero Schema",
     "searchTitle": "Enumerations",
     "sectionTitle": "Enumerations",
@@ -7806,7 +7820,7 @@
     "kind": "section"
   },
   {
-    "id": "581-schema#custom-json-types",
+    "id": "582-schema#custom-json-types",
     "title": "Zero Schema",
     "searchTitle": "Custom JSON Types",
     "sectionTitle": "Custom JSON Types",
@@ -7816,7 +7830,7 @@
     "kind": "section"
   },
   {
-    "id": "582-schema#compound-primary-keys",
+    "id": "583-schema#compound-primary-keys",
     "title": "Zero Schema",
     "searchTitle": "Compound Primary Keys",
     "sectionTitle": "Compound Primary Keys",
@@ -7826,7 +7840,7 @@
     "kind": "section"
   },
   {
-    "id": "583-schema#unique-keys",
+    "id": "584-schema#unique-keys",
     "title": "Zero Schema",
     "searchTitle": "Unique Keys",
     "sectionTitle": "Unique Keys",
@@ -7836,7 +7850,7 @@
     "kind": "section"
   },
   {
-    "id": "584-schema#relationships",
+    "id": "585-schema#relationships",
     "title": "Zero Schema",
     "searchTitle": "Relationships",
     "sectionTitle": "Relationships",
@@ -7846,7 +7860,7 @@
     "kind": "section"
   },
   {
-    "id": "585-schema#many-to-many-relationships",
+    "id": "586-schema#many-to-many-relationships",
     "title": "Zero Schema",
     "searchTitle": "Many-to-Many Relationships",
     "sectionTitle": "Many-to-Many Relationships",
@@ -7856,7 +7870,7 @@
     "kind": "section"
   },
   {
-    "id": "586-schema#compound-keys-relationships",
+    "id": "587-schema#compound-keys-relationships",
     "title": "Zero Schema",
     "searchTitle": "Compound Keys Relationships",
     "sectionTitle": "Compound Keys Relationships",
@@ -7866,7 +7880,7 @@
     "kind": "section"
   },
   {
-    "id": "587-schema#circular-relationships",
+    "id": "588-schema#circular-relationships",
     "title": "Zero Schema",
     "searchTitle": "Circular Relationships",
     "sectionTitle": "Circular Relationships",
@@ -7876,7 +7890,7 @@
     "kind": "section"
   },
   {
-    "id": "588-schema#database-schemas",
+    "id": "589-schema#database-schemas",
     "title": "Zero Schema",
     "searchTitle": "Database Schemas",
     "sectionTitle": "Database Schemas",
@@ -7886,7 +7900,7 @@
     "kind": "section"
   },
   {
-    "id": "589-schema#register-schema-type",
+    "id": "590-schema#register-schema-type",
     "title": "Zero Schema",
     "searchTitle": "Register Schema Type",
     "sectionTitle": "Register Schema Type",
@@ -7896,7 +7910,7 @@
     "kind": "section"
   },
   {
-    "id": "590-schema#schema-changes",
+    "id": "591-schema#schema-changes",
     "title": "Zero Schema",
     "searchTitle": "Schema Changes",
     "sectionTitle": "Schema Changes",
@@ -7906,7 +7920,7 @@
     "kind": "section"
   },
   {
-    "id": "591-schema#development",
+    "id": "592-schema#development",
     "title": "Zero Schema",
     "searchTitle": "Development",
     "sectionTitle": "Development",
@@ -7916,7 +7930,7 @@
     "kind": "section"
   },
   {
-    "id": "592-schema#production",
+    "id": "593-schema#production",
     "title": "Zero Schema",
     "searchTitle": "Production",
     "sectionTitle": "Production",
@@ -7926,7 +7940,7 @@
     "kind": "section"
   },
   {
-    "id": "593-schema#expand-changes",
+    "id": "594-schema#expand-changes",
     "title": "Zero Schema",
     "searchTitle": "Expand Changes",
     "sectionTitle": "Expand Changes",
@@ -7936,7 +7950,7 @@
     "kind": "section"
   },
   {
-    "id": "594-schema#contract-changes",
+    "id": "595-schema#contract-changes",
     "title": "Zero Schema",
     "searchTitle": "Contract Changes",
     "sectionTitle": "Contract Changes",
@@ -7946,7 +7960,7 @@
     "kind": "section"
   },
   {
-    "id": "595-schema#compound-changes",
+    "id": "596-schema#compound-changes",
     "title": "Zero Schema",
     "searchTitle": "Compound Changes",
     "sectionTitle": "Compound Changes",
@@ -7956,7 +7970,7 @@
     "kind": "section"
   },
   {
-    "id": "596-schema#examples",
+    "id": "597-schema#examples",
     "title": "Zero Schema",
     "searchTitle": "Examples",
     "sectionTitle": "Examples",
@@ -7966,7 +7980,7 @@
     "kind": "section"
   },
   {
-    "id": "597-schema#adding-a-column",
+    "id": "598-schema#adding-a-column",
     "title": "Zero Schema",
     "searchTitle": "Adding a Column",
     "sectionTitle": "Adding a Column",
@@ -7976,7 +7990,7 @@
     "kind": "section"
   },
   {
-    "id": "598-schema#removing-a-column",
+    "id": "599-schema#removing-a-column",
     "title": "Zero Schema",
     "searchTitle": "Removing a Column",
     "sectionTitle": "Removing a Column",
@@ -7986,7 +8000,7 @@
     "kind": "section"
   },
   {
-    "id": "599-schema#renaming-a-column",
+    "id": "600-schema#renaming-a-column",
     "title": "Zero Schema",
     "searchTitle": "Renaming a Column",
     "sectionTitle": "Renaming a Column",
@@ -7996,7 +8010,7 @@
     "kind": "section"
   },
   {
-    "id": "600-schema#making-a-column-optional",
+    "id": "601-schema#making-a-column-optional",
     "title": "Zero Schema",
     "searchTitle": "Making a Column Optional",
     "sectionTitle": "Making a Column Optional",
@@ -8006,7 +8020,7 @@
     "kind": "section"
   },
   {
-    "id": "601-schema#quick-reference",
+    "id": "602-schema#quick-reference",
     "title": "Zero Schema",
     "searchTitle": "Quick Reference",
     "sectionTitle": "Quick Reference",
@@ -8016,7 +8030,7 @@
     "kind": "section"
   },
   {
-    "id": "602-schema#backfill",
+    "id": "603-schema#backfill",
     "title": "Zero Schema",
     "searchTitle": "Backfill",
     "sectionTitle": "Backfill",
@@ -8026,7 +8040,7 @@
     "kind": "section"
   },
   {
-    "id": "603-schema#monitoring-backfill-progress",
+    "id": "604-schema#monitoring-backfill-progress",
     "title": "Zero Schema",
     "searchTitle": "Monitoring Backfill Progress",
     "sectionTitle": "Monitoring Backfill Progress",
@@ -8040,7 +8054,7 @@
     "title": "Self-Hosting Zero",
     "searchTitle": "Self-Hosting Zero",
     "url": "/docs/self-host",
-    "content": "To self-host Zero, deploy zero-cache, a Postgres database, your frontend, and an API server for your queries and mutators. Zero-cache is made up of two main components: One or more view-syncers, which serve client queries from a SQLite replica. One or more replication-managers, which replicate Postgres changes to the view-syncers. These components have the following characteristics: Before setting up Postgres, read Connecting to Postgres for provider-specific requirements and TLS settings. Docker Images The examples below use Docker Hub, but the Zero container image is available from: Docker Hub: rocicorp/zero:{version} GHCR: ghcr.io/rocicorp/zero:{version} Minimum Viable Strategy The simplest way to deploy Zero is to run everything on a single node. This is the least expensive way to run Zero, and it can take you surprisingly far. Here are equivalent single-node configurations for a few common deployment targets: services: zero-cache: image: rocicorp/zero:{version} ports: - 4848:4848 stop_grace_period: 10m environment: # Used for replication from postgres # This *must* be a direct connection (not via pgbouncer) ZERO_UPSTREAM_DB: postgres://postgres:pass@upstream-db:5432/zero # Used for storing client view records # Use a pooler in production ZERO_CVR_DB: postgres://postgres:pass@upstream-db:5432/zero # Path to the SQLite replica ZERO_REPLICA_FILE: /data/replica.db # Password used to access the inspector and /statz ZERO_ADMIN_PASSWORD: pickanewpassword # URLs for your API /query and /mutate endpoints ZERO_QUERY_URL: https://api.example.com/api/zero/query ZERO_MUTATE_URL: https://api.example.com/api/zero/mutate ZERO_ENABLE_CRUD_MUTATIONS: 'false' volumes: - zero-cache-data:/data healthcheck: test: curl -f http://localhost:4848/keepalive interval: 5s start_period: 10m upstream-db: image: postgres:18 environment: POSTGRES_DB: zero POSTGRES_PASSWORD: pass ports: - 5432:5432 command: postgres -c wal_level=logical healthcheck: test: pg_isready interval: 10sapp = \"zero-cache\" primary_region = \"iad\" kill_timeout = 300 [build] image = \"rocicorp/zero:{version}\" [http_service] internal_port = 4848 force_https = true auto_stop_machines = \"off\" min_machines_running = 1 [[http_service.checks]] protocol = \"https\" path = \"/keepalive\" interval = \"5s\" timeout = \"5s\" grace_period = \"10m\" [mounts] source = \"zero_data\" destination = \"/data\" [env] ZERO_UPSTREAM_DB = \"postgresql://postgres:pass@db.internal:5432/zero\" ZERO_CVR_DB = \"postgresql://postgres:pass@pgbouncer.internal:5432/zero\" ZERO_ADMIN_PASSWORD = \"pickanewpassword\" ZERO_QUERY_URL = \"https://api.example.com/api/zero/query\" ZERO_MUTATE_URL = \"https://api.example.com/api/zero/mutate\" ZERO_ENABLE_CRUD_MUTATIONS = \"false\" ZERO_REPLICA_FILE = \"/data/replica.db\"/// <reference path=\"./.sst/platform/config.d.ts\" /> export default $config({ app(input) { return { name: 'zero', home: 'aws', removal: input?.stage === 'production' ? 'retain' : 'remove' } }, async run() { const vpc = new sst.aws.Vpc('ZeroVpc') const cluster = new sst.aws.Cluster('ZeroCluster', { vpc }) const efs = new sst.aws.Efs('ZeroReplicaFs', {vpc}) new sst.aws.Service('ZeroCache', { cluster, image: 'rocicorp/zero:{version}', cpu: '1 vCPU', memory: '2 GB', volumes: [{efs, path: '/data'}], environment: { ZERO_UPSTREAM_DB: 'postgresql://postgres:pass@postgres:5432/zero', ZERO_CVR_DB: 'postgresql://postgres:pass@pgbouncer:5432/zero', ZERO_ADMIN_PASSWORD: 'pickanewpassword', ZERO_QUERY_URL: 'https://api.example.com/api/zero/query', ZERO_MUTATE_URL: 'https://api.example.com/api/zero/mutate', ZERO_ENABLE_CRUD_MUTATIONS: 'false', ZERO_REPLICA_FILE: '/data/replica.db' }, health: { command: [ 'CMD-SHELL', 'curl -f http://localhost:4848/keepalive || exit 1' ], startPeriod: '300 seconds' }, loadBalancer: { public: true, ports: [{listen: '80/http', forward: '4848/http'}] }, transform: { service: { healthCheckGracePeriodSeconds: 600 }, target: { healthCheck: { enabled: true, path: '/keepalive', protocol: 'HTTP', interval: 5, timeout: 3, healthyThreshold: 2 } } } }) } })apiVersion: apps/v1 kind: Deployment metadata: name: zero-cache spec: replicas: 1 selector: matchLabels: app: zero-cache template: metadata: labels: app: zero-cache spec: terminationGracePeriodSeconds: 600 containers: - name: zero-cache image: rocicorp/zero:{version} ports: - name: http containerPort: 4848 env: - name: ZERO_UPSTREAM_DB value: postgresql://postgres:pass@postgres:5432/zero - name: ZERO_CVR_DB value: postgresql://postgres:pass@pgbouncer:5432/zero - name: ZERO_ADMIN_PASSWORD value: pickanewpassword - name: ZERO_QUERY_URL value: https://api.example.com/api/zero/query - name: ZERO_MUTATE_URL value: https://api.example.com/api/zero/mutate - name: ZERO_ENABLE_CRUD_MUTATIONS value: 'false' - name: ZERO_REPLICA_FILE value: /data/replica.db lifecycle: preStop: exec: command: ['sh', '-c', 'sleep 10'] volumeMounts: - name: data mountPath: /data startupProbe: httpGet: path: / port: http periodSeconds: 5 failureThreshold: 120 readinessProbe: httpGet: path: / port: http periodSeconds: 5 livenessProbe: httpGet: path: /keepalive port: http periodSeconds: 10 volumes: - name: data persistentVolumeClaim: claimName: zero-cache-data --- apiVersion: v1 kind: PersistentVolumeClaim metadata: name: zero-cache-data spec: accessModes: [ReadWriteOnce] resources: requests: storage: 20Gi These snippets only show the zero-cache side of the deployment. The API behind ZERO_QUERY_URL and ZERO_MUTATE_URL can live anywhere zero-cache can reach. Maximal Strategy Once you reach the limits of the single-node deployment, you can split zero-cache into a multi-node topology. This is more expensive to run, but it gives you more flexibility and scalability. High-availability replication lets you run several replication-managers as well as several view-syncers. Here are equivalent multi-node configurations for the same topology on a few common deployment targets: services: replication-manager: image: rocicorp/zero:{version} # Do not expose the RM to the public internet - only view-syncers expose: - 4849 stop_grace_period: 10m depends_on: upstream-db: condition: service_healthy environment: ZERO_UPSTREAM_DB: postgres://postgres:pass@upstream-db:5432/zero ZERO_CVR_DB: postgres://postgres:pass@upstream-db:5432/zero ZERO_REPLICA_FILE: /data/replica.db ZERO_ADMIN_PASSWORD: pickanewpassword ZERO_CHANGE_STREAMER_SECRET: pickanewsecret ZERO_NUM_SYNC_WORKERS: 0 ZERO_LITESTREAM_BACKUP_URL: s3://acme-zero-backups/v1/ volumes: - replication-manager-data:/data healthcheck: test: curl -f http://localhost:4849/keepalive interval: 5s start_period: 10m view-syncer: image: rocicorp/zero:{version} ports: - 4848:4848 stop_grace_period: 10m depends_on: replication-manager: condition: service_healthy environment: ZERO_UPSTREAM_DB: postgres://postgres:pass@upstream-db:5432/zero ZERO_CVR_DB: postgres://postgres:pass@upstream-db:5432/zero ZERO_REPLICA_FILE: /data/replica.db ZERO_ADMIN_PASSWORD: pickanewpassword ZERO_QUERY_URL: https://api.example.com/api/zero/query ZERO_MUTATE_URL: https://api.example.com/api/zero/mutate ZERO_ENABLE_CRUD_MUTATIONS: 'false' ZERO_CHANGE_STREAMER_URI: ws://replication-manager:4849/ ZERO_CHANGE_STREAMER_SECRET: pickanewsecret volumes: - view-syncer-data:/data healthcheck: test: curl -f http://localhost:4848/keepalive interval: 5s start_period: 10m upstream-db: image: postgres:18 environment: POSTGRES_DB: zero POSTGRES_PASSWORD: pass ports: - 5432:5432 command: postgres -c wal_level=logical healthcheck: test: pg_isready interval: 10s# replication-manager/fly.toml app = \"zero-replication-manager\" primary_region = \"iad\" kill_timeout = 300 [build] image = \"rocicorp/zero:{version}\" # Do not add [http_service] or [[services]] to this app. The # replication-manager serves Zero's internal replication protocol and should # only be reachable over Fly private networking at: # ws://zero-replication-manager.internal:4849/ # # Since this app does not have [http_service], use a top-level Machine check. [checks] [checks.replication_manager] type = \"http\" port = 4849 path = \"/\" interval = \"5s\" timeout = \"5s\" grace_period = \"10m\" [mounts] source = \"replication_data\" destination = \"/data\" [env] ZERO_UPSTREAM_DB = \"postgresql://postgres:pass@db.internal:5432/zero\" ZERO_CVR_DB = \"postgresql://postgres:pass@pgbouncer.internal:5432/zero\" ZERO_ADMIN_PASSWORD = \"pickanewpassword\" ZERO_CHANGE_STREAMER_SECRET = \"pickanewsecret\" ZERO_REPLICA_FILE = \"/data/replica.db\" ZERO_NUM_SYNC_WORKERS = \"0\" ZERO_LITESTREAM_BACKUP_URL = \"s3://acme-zero-backups/v1/\" # view-syncer/fly.toml app = \"zero-view-syncer\" primary_region = \"iad\" kill_timeout = 300 [build] image = \"rocicorp/zero:{version}\" # If you run more than one view-syncer on Fly, add sticky routing # (for example Fly Replay / replay_cache) so clients stay on one machine. [http_service] internal_port = 4848 force_https = true auto_stop_machines = \"off\" min_machines_running = 1 # View-syncers are public, so their health checks attach to [http_service]. [[http_service.checks]] protocol = \"https\" path = \"/\" interval = \"5s\" timeout = \"5s\" grace_period = \"10m\" [mounts] source = \"view_syncer_data\" destination = \"/data\" [env] ZERO_UPSTREAM_DB = \"postgresql://postgres:pass@db.internal:5432/zero\" ZERO_CVR_DB = \"postgresql://postgres:pass@pgbouncer.internal:5432/zero\" ZERO_ADMIN_PASSWORD = \"pickanewpassword\" ZERO_QUERY_URL = \"https://api.example.com/api/zero/query\" ZERO_MUTATE_URL = \"https://api.example.com/api/zero/mutate\" ZERO_ENABLE_CRUD_MUTATIONS = \"false\" ZERO_REPLICA_FILE = \"/data/replica.db\" ZERO_CHANGE_STREAMER_URI = \"ws://zero-replication-manager.internal:4849/\" ZERO_CHANGE_STREAMER_SECRET = \"pickanewsecret\"/// <reference path=\"./.sst/platform/config.d.ts\" /> export default $config({ app(input) { return { name: 'zero', home: 'aws', removal: input?.stage === 'production' ? 'retain' : 'remove' } }, async run() { const backups = new sst.aws.Bucket('ZeroBackups') const vpc = new sst.aws.Vpc('ZeroVpc') const cluster = new sst.aws.Cluster('ZeroCluster', { vpc }) const commonEnv = { ZERO_UPSTREAM_DB: 'postgresql://postgres:pass@postgres:5432/zero', ZERO_CVR_DB: 'postgresql://postgres:pass@pgbouncer:5432/zero', ZERO_ADMIN_PASSWORD: 'pickanewpassword', ZERO_CHANGE_STREAMER_SECRET: 'pickanewsecret', ZERO_REPLICA_FILE: 'replica.db' } const replicationManager = new sst.aws.Service( 'ReplicationManager', { cluster, image: 'rocicorp/zero:{version}', cpu: '1 vCPU', memory: '2 GB', environment: { ...commonEnv, ZERO_NUM_SYNC_WORKERS: '0', ZERO_LITESTREAM_BACKUP_URL: `s3://${backups.name}/v1/` }, health: { command: [ 'CMD-SHELL', 'curl -f http://localhost:4849/keepalive || exit 1' ], startPeriod: '300 seconds' }, loadBalancer: { public: false, ports: [{listen: '80/http', forward: '4849/http'}] }, transform: { service: { healthCheckGracePeriodSeconds: 600 }, target: { healthCheck: { enabled: true, path: '/keepalive', protocol: 'HTTP', interval: 5, timeout: 3, healthyThreshold: 2 } } } } ) new sst.aws.Service( 'ViewSyncer', { cluster, image: 'rocicorp/zero:{version}', cpu: '2 vCPU', memory: '4 GB', environment: { ...commonEnv, ZERO_QUERY_URL: 'https://api.example.com/api/zero/query', ZERO_MUTATE_URL: 'https://api.example.com/api/zero/mutate', ZERO_ENABLE_CRUD_MUTATIONS: 'false', ZERO_CHANGE_STREAMER_URI: replicationManager.url }, health: { command: [ 'CMD-SHELL', 'curl -f http://localhost:4848/keepalive || exit 1' ], startPeriod: '300 seconds' }, loadBalancer: { public: true, ports: [{listen: '80/http', forward: '4848/http'}] }, transform: { service: { healthCheckGracePeriodSeconds: 600 }, target: { healthCheck: { enabled: true, path: '/keepalive', protocol: 'HTTP', interval: 5, timeout: 3, healthyThreshold: 2 }, stickiness: { enabled: true, type: 'lb_cookie', cookieDuration: 120 } } } }, {dependsOn: [replicationManager]} ) } })apiVersion: apps/v1 kind: Deployment metadata: name: replication-manager spec: replicas: 2 selector: matchLabels: app: replication-manager template: metadata: labels: app: replication-manager spec: terminationGracePeriodSeconds: 600 containers: - name: replication-manager image: rocicorp/zero:{version} ports: - name: http containerPort: 4849 env: - name: ZERO_UPSTREAM_DB value: postgresql://postgres:pass@postgres:5432/zero - name: ZERO_CVR_DB value: postgresql://postgres:pass@pgbouncer:5432/zero - name: ZERO_ADMIN_PASSWORD value: pickanewpassword - name: ZERO_CHANGE_STREAMER_SECRET value: pickanewsecret - name: ZERO_REPLICA_FILE value: /data/replica.db - name: ZERO_NUM_SYNC_WORKERS value: '0' - name: ZERO_LITESTREAM_BACKUP_URL value: s3://acme-zero-backups/v1/ volumeMounts: - name: data mountPath: /data startupProbe: httpGet: path: / port: http periodSeconds: 5 failureThreshold: 120 readinessProbe: httpGet: path: / port: http periodSeconds: 5 livenessProbe: httpGet: path: /keepalive port: http periodSeconds: 10 volumes: - name: data emptyDir: {} --- apiVersion: v1 kind: Service metadata: name: replication-manager-service spec: type: ClusterIP selector: app: replication-manager ports: - name: http port: 4849 targetPort: http --- apiVersion: apps/v1 kind: Deployment metadata: name: view-syncer spec: replicas: 2 selector: matchLabels: app: view-syncer template: metadata: labels: app: view-syncer spec: terminationGracePeriodSeconds: 600 containers: - name: view-syncer image: rocicorp/zero:{version} ports: - name: http containerPort: 4848 env: - name: ZERO_UPSTREAM_DB value: postgresql://postgres:pass@postgres:5432/zero - name: ZERO_CVR_DB value: postgresql://postgres:pass@pgbouncer:5432/zero - name: ZERO_ADMIN_PASSWORD value: pickanewpassword - name: ZERO_QUERY_URL value: https://api.example.com/api/zero/query - name: ZERO_MUTATE_URL value: https://api.example.com/api/zero/mutate - name: ZERO_ENABLE_CRUD_MUTATIONS value: 'false' - name: ZERO_REPLICA_FILE value: /data/replica.db - name: ZERO_CHANGE_STREAMER_URI value: ws://replication-manager-service:4849/ - name: ZERO_CHANGE_STREAMER_SECRET value: pickanewsecret lifecycle: preStop: exec: command: ['sh', '-c', 'sleep 10'] volumeMounts: - name: data mountPath: /data startupProbe: httpGet: path: / port: http periodSeconds: 5 failureThreshold: 120 readinessProbe: httpGet: path: / port: http periodSeconds: 5 livenessProbe: httpGet: path: /keepalive port: http periodSeconds: 10 volumes: - name: data emptyDir: {} --- apiVersion: v1 kind: Service metadata: name: view-syncer-service spec: type: LoadBalancer selector: app: view-syncer sessionAffinity: ClientIP ports: - name: http port: 4848 targetPort: http In multi-node deployments, set ZERO_LITESTREAM_BACKUP_URL on each replication-manager and point them at the same backup folder, for example s3://acme-zero-backups/v1/. End the URL with /. View-syncers obtain backup information from the replication-manager. The view-syncers in the multi-node topology can be horizontally scaled as needed. If restores or initial syncs take a while, configure your orchestrator to allow a startup grace period before treating startup checks as a failure. Ten minutes is a good default for most apps. For example, Docker Compose uses healthcheck.start_period, Fly.io uses grace_period, and ECS services can use healthCheckGracePeriodSeconds. Increase it if replica restore or initial sync routinely takes longer. Likewise, during deploys, give zero-cache, replication-manager, and view-syncer a generous shutdown grace period so they can finish cleanup and drain websocket connections. High Availability Replication High-availability replication lets multiple replication-managers serve view-syncers at once. If one fails or is replaced, view-syncers can reconnect to another. The feature is enabled by default. To benefit from it: Run at least two replication-managers in separate failure domains, such as availability zones. Use the same upstream database, app ID, publications, change-streamer secret, and backup folder on all of them. Give each manager its own local replica storage. Managers must not share writable SQLite files. The Kubernetes example uses a separate emptyDir per pod; the Compose example needs a separate volume for each manager. Set ZERO_CHANGE_STREAMER_URI on view-syncers to a private endpoint that routes to healthy managers. The load balancer must support WebSockets. Use / for readiness checks and /keepalive for liveness checks. Allow enough Postgres replication slots and WAL storage for all managers, including temporary replacements. Each manager uses its own replication slot and stores replication changes in SQLite. A new manager restores a backup and catches up while the others keep serving. This mode does not use the Postgres change DB. When upgrading a deployment that uses ZERO_CHANGE_STREAMER_MODE=discover, replace it with ZERO_CHANGE_STREAMER_URI on each view-syncer. HA mode does not support automatic discovery. To keep a non-HA deployment, see Legacy Replication. Backups require Litestream v5. The official Zero image includes it; other installations must set ZERO_LITESTREAM_EXECUTABLE_V5. Postgres-server failover needs its own configuration. See the provider-specific guidance. Legacy Replication Legacy replication uses one replication-manager and stores replication changes in the Postgres change DB. It still supports multiple view-syncers. To keep this mode when upgrading, set ZERO_UPSTREAM_PG_HIGH_AVAILABILITY_REPLICATION=false on every node. Keep access to ZERO_CHANGE_DB, which defaults to the upstream database. V5 backups, V5 restores, and slot-per-replica can stay enabled. If your deployment has already used HA replication, follow Rolling Back High Availability Replication first. Keeping Legacy Backups and Restores Litestream v0.3.x backups and restores are deprecated. To keep an existing V3 backup setup, set all four options on every node before upgrading: ZERO_UPSTREAM_PG_HIGH_AVAILABILITY_REPLICATION=false ZERO_UPSTREAM_PG_REPLICATION_SLOT_PER_REPLICA=false ZERO_LITESTREAM_RESTORE_USING_V5=false ZERO_LITESTREAM_BACKUP_USING_V5=false Keep the existing backup URL, storage credentials, and change DB configuration. The official Zero image includes the V3 executable and YAML configuration. Other installations must set ZERO_LITESTREAM_EXECUTABLE and ZERO_LITESTREAM_CONFIG_PATH to Rocicorp's compatible v0.3.x executable and configuration. V5 can restore unencrypted V3 backups, so those deployments can keep ZERO_LITESTREAM_RESTORE_USING_V5=true. Age-encrypted V3 backups require the legacy restore path. V3 cannot restore V5 backups. Rolling Back High Availability Replication To return an HA deployment to legacy replication with one manager: Roll back clients and API servers as needed, then view-syncers. Configure one replacement replication-manager with: ZERO_UPSTREAM_PG_HIGH_AVAILABILITY_REPLICATION=false ZERO_UPSTREAM_PG_REPLICATION_SLOT_PER_REPLICA=true ZERO_LITESTREAM_RESTORE_USING_V5=true ZERO_LITESTREAM_BACKUP_USING_V5=true Keep the same backup folder and app configuration. Restore access to ZERO_CHANGE_DB, or the upstream database if that setting was unset. Wait for the replacement to restore its backup and become ready, then retire the HA managers. HA mode does not maintain the Postgres change log, so the replacement rebuilds it from the backup. Keep slot-per-replica and V5 backups enabled during this transition. Disabling slot-per-replica at the same time can require a full resync. Rolling back to an older Zero version that does not understand replica-specific backup paths can also require a full resync. Replica Lifecycle Zero-cache is backed by a SQLite replica of your database. The SQLite replica uses upstream Postgres as the source of truth. If the replica is missing or a litestream restore fails, the replication-manager will resync the replica from upstream on the next start. Performance You want to optimize disk IOPS for the serving replica, since this is the file that is read by the view-syncers to run IVM-based queries, and one of the main bottlenecks for query hydration performance. View syncer's IVM is \"hydrate once, then incrementally push diffs\" against the ZQL pipeline, so performance is mostly about: How fast the server can materialize a subscription the first time (hydration). How fast it can keep it up to date (IVM advancement). Different bottlenecks dominate each phase. Hydration SQLite read cost: hydration is essentially \"run the query against the replica and stream all matching rows into the pipeline\", so it's bounded by SQLite scan/index performance + result size. Churn / TTL eviction: if queries get evicted (inactive long enough) and then get re-requested, you pay hydration again. Custom query transform latency: the HTTP request from zero-cache to your API at ZERO_QUERY_URL does transform/authorization for queries, adding network + CPU before hydration starts. IVM advancement Replication throughput: the view-syncer can only advance when the replicator commits and emits version-ready. If upstream replication is behind, query advancement is capped by how fast the replica advances. Change volume per transaction: advancement cost scales with number of changed rows, not number of queries. Circuit breaker behavior: if advancement looks like it'll take longer than rehydrating, zero-cache intentionally aborts and resets pipelines (which trades \"slow incremental\" for \"rehydrate\"). System-level Number of client groups per sync worker: each client group has its own pipelines; CPU and memory per group limits how many can be \"fast\" at once. Since Node is single-threaded, one client group can technically starve other groups. This is handled with time slicing and can be configured with the yield parameters, e.g. ZERO_YIELD_THRESHOLD_MS. SQLite concurrency limits: it's designed here for one writer (replicator) + many concurrent readers (view-syncer snapshots). It scales, but very heavy read workloads can still contend on cache/IO. Network to clients: even if IVM is fast, it can take time to send data over websocket. This can be improved by using CDNs (like CloudFront) that improve routing. Network between services: for a single-region deployment, all services should be colocated. Networking View syncers must be publicly reachable by clients on port 4848. The replication-manager must only be reachable by view-syncers over your private network on port 4849. The replication-manager serves Zero's internal replication protocol. Keep it behind private networking such as a private service address, internal load balancer, or Kubernetes ClusterIP service. Also set ZERO_CHANGE_STREAMER_SECRET to the same value on the replication-manager and on every view-syncer. The replication-manager then refuses replication connections that do not present the secret. Without it, anything that can reach port 4849 can read the replication stream, and the replication-manager logs a warning on startup. A single-node zero-cache generates its own secret, so this only applies to multi-node deployments. The external load balancer for view-syncers must support websockets, and can use the health check at /keepalive to verify view-syncers are healthy. The replication-manager should also have a /keepalive health check, but that check should run through private infrastructure rather than a public load balancer. Sticky Sessions View syncers are designed to be disposable, but since they keep hydrated query pipelines in memory, it's important to try to keep clients connected to the same instance. If a reconnect/refresh lands on a different instance, that instance usually has to rehydrate instead of reusing warm state. If you are seeing a lot of Rehome errors, you may need to enable sticky sessions. Two instances can end up doing redundant hydration/advancement work for the same clientGroupID, and the \"loser\" will eventually force clients to reconnect. Rolling Updates Zero supports zero-downtime updates by rolling out changes in the following order: Roll out the replication-managers and wait for them to become ready. Upgrade view-syncers (if they come up before the replication-manager, they'll sit in retry loops until the manager is updated). Update the API servers (your mutate and query endpoints). Update client(s). After most clients have refreshed, run contract migrations to drop or rename obsolete columns/tables. Rolling out Zero version changes and schema changes together is complicated because both require specific ordering, and the ordering depends on the type of schema change. For this reason, we recommend separating the two types of changes into different PRs and deployments. Client/Server Version Compatibility Servers are compatible with any client of same major version, and with clients one major version back. For example, server 2.2.0 is compatible with: Client 2.3.0 (same major version) Client 2.1.0 (same major version) Client 1.0.0 (previous major version) But server 2.2.0 is not compatible with: Client 3.0.0 (next major version) Client 0.1.0 (two major versions back) To upgrade Zero to a new major version, first deploy the new zero-cache, then the new frontend. Configuration The zero-cache image is configured via environment variables. See zero-cache Config for available options.",
+    "content": "To self-host Zero, deploy zero-cache, a Postgres database, your frontend, and an API server for your queries and mutators. Zero-cache is made up of two main components: One or more view-syncers, which serve client queries from a SQLite replica. One or more replication-managers, which replicate Postgres changes to the view-syncers. These components have the following characteristics: Before setting up Postgres, read Connecting to Postgres for provider-specific requirements and TLS settings. Docker Images The examples below use Docker Hub, but the Zero container image is available from: Docker Hub: rocicorp/zero:{version} GHCR: ghcr.io/rocicorp/zero:{version} Minimum Viable Strategy The simplest way to deploy Zero is to run everything on a single node. This is the least expensive way to run Zero, and it can take you surprisingly far. Here are equivalent single-node configurations for a few common deployment targets: services: zero-cache: image: rocicorp/zero:{version} ports: - 4848:4848 stop_grace_period: 10m environment: # Used for replication from postgres # This *must* be a direct connection (not via pgbouncer) ZERO_UPSTREAM_DB: postgres://postgres:pass@upstream-db:5432/zero # Used for storing client view records # Use a pooler in production ZERO_CVR_DB: postgres://postgres:pass@upstream-db:5432/zero # Path to the SQLite replica ZERO_REPLICA_FILE: /data/replica.db # Password used to access the inspector and /statz ZERO_ADMIN_PASSWORD: pickanewpassword # URLs for your API /query and /mutate endpoints ZERO_QUERY_URL: https://api.example.com/api/zero/query ZERO_MUTATE_URL: https://api.example.com/api/zero/mutate ZERO_ENABLE_CRUD_MUTATIONS: 'false' volumes: - zero-cache-data:/data healthcheck: test: curl -f http://localhost:4848/keepalive interval: 5s start_period: 10m upstream-db: image: postgres:18 environment: POSTGRES_DB: zero POSTGRES_PASSWORD: pass ports: - 5432:5432 command: postgres -c wal_level=logical healthcheck: test: pg_isready interval: 10sapp = \"zero-cache\" primary_region = \"iad\" kill_timeout = 300 [build] image = \"rocicorp/zero:{version}\" [http_service] internal_port = 4848 force_https = true auto_stop_machines = \"off\" min_machines_running = 1 [[http_service.checks]] protocol = \"https\" path = \"/keepalive\" interval = \"5s\" timeout = \"5s\" grace_period = \"10m\" [mounts] source = \"zero_data\" destination = \"/data\" [env] ZERO_UPSTREAM_DB = \"postgresql://postgres:pass@db.internal:5432/zero\" ZERO_CVR_DB = \"postgresql://postgres:pass@pgbouncer.internal:5432/zero\" ZERO_ADMIN_PASSWORD = \"pickanewpassword\" ZERO_QUERY_URL = \"https://api.example.com/api/zero/query\" ZERO_MUTATE_URL = \"https://api.example.com/api/zero/mutate\" ZERO_ENABLE_CRUD_MUTATIONS = \"false\" ZERO_REPLICA_FILE = \"/data/replica.db\"/// <reference path=\"./.sst/platform/config.d.ts\" /> export default $config({ app(input) { return { name: 'zero', home: 'aws', removal: input?.stage === 'production' ? 'retain' : 'remove' } }, async run() { const vpc = new sst.aws.Vpc('ZeroVpc') const cluster = new sst.aws.Cluster('ZeroCluster', { vpc }) const efs = new sst.aws.Efs('ZeroReplicaFs', {vpc}) new sst.aws.Service('ZeroCache', { cluster, image: 'rocicorp/zero:{version}', cpu: '1 vCPU', memory: '2 GB', volumes: [{efs, path: '/data'}], environment: { ZERO_UPSTREAM_DB: 'postgresql://postgres:pass@postgres:5432/zero', ZERO_CVR_DB: 'postgresql://postgres:pass@pgbouncer:5432/zero', ZERO_ADMIN_PASSWORD: 'pickanewpassword', ZERO_QUERY_URL: 'https://api.example.com/api/zero/query', ZERO_MUTATE_URL: 'https://api.example.com/api/zero/mutate', ZERO_ENABLE_CRUD_MUTATIONS: 'false', ZERO_REPLICA_FILE: '/data/replica.db' }, health: { command: [ 'CMD-SHELL', 'curl -f http://localhost:4848/keepalive || exit 1' ], startPeriod: '300 seconds' }, loadBalancer: { public: true, ports: [{listen: '80/http', forward: '4848/http'}] }, transform: { service: { healthCheckGracePeriodSeconds: 600 }, target: { healthCheck: { enabled: true, path: '/keepalive', protocol: 'HTTP', interval: 5, timeout: 3, healthyThreshold: 2 } } } }) } })apiVersion: apps/v1 kind: Deployment metadata: name: zero-cache spec: replicas: 1 selector: matchLabels: app: zero-cache template: metadata: labels: app: zero-cache spec: terminationGracePeriodSeconds: 600 containers: - name: zero-cache image: rocicorp/zero:{version} ports: - name: http containerPort: 4848 env: - name: ZERO_UPSTREAM_DB value: postgresql://postgres:pass@postgres:5432/zero - name: ZERO_CVR_DB value: postgresql://postgres:pass@pgbouncer:5432/zero - name: ZERO_ADMIN_PASSWORD value: pickanewpassword - name: ZERO_QUERY_URL value: https://api.example.com/api/zero/query - name: ZERO_MUTATE_URL value: https://api.example.com/api/zero/mutate - name: ZERO_ENABLE_CRUD_MUTATIONS value: 'false' - name: ZERO_REPLICA_FILE value: /data/replica.db lifecycle: preStop: exec: command: ['sh', '-c', 'sleep 10'] volumeMounts: - name: data mountPath: /data startupProbe: httpGet: path: / port: http periodSeconds: 5 failureThreshold: 120 readinessProbe: httpGet: path: / port: http periodSeconds: 5 livenessProbe: httpGet: path: /keepalive port: http periodSeconds: 10 volumes: - name: data persistentVolumeClaim: claimName: zero-cache-data --- apiVersion: v1 kind: PersistentVolumeClaim metadata: name: zero-cache-data spec: accessModes: [ReadWriteOnce] resources: requests: storage: 20Gi These snippets only show the zero-cache side of the deployment. The API behind ZERO_QUERY_URL and ZERO_MUTATE_URL can live anywhere zero-cache can reach. Maximal Strategy Once you reach the limits of the single-node deployment, you can split zero-cache into a multi-node topology. This is more expensive to run, but it gives you more flexibility and scalability. High-availability replication lets you run several replication-managers as well as several view-syncers. Here are equivalent multi-node configurations for the same topology on a few common deployment targets: services: replication-manager: image: rocicorp/zero:{version} # Do not expose the RM to the public internet - only view-syncers expose: - 4849 stop_grace_period: 10m depends_on: upstream-db: condition: service_healthy environment: ZERO_UPSTREAM_DB: postgres://postgres:pass@upstream-db:5432/zero ZERO_CVR_DB: postgres://postgres:pass@upstream-db:5432/zero ZERO_REPLICA_FILE: /data/replica.db ZERO_ADMIN_PASSWORD: pickanewpassword ZERO_CHANGE_STREAMER_SECRET: pickanewsecret ZERO_NUM_SYNC_WORKERS: 0 ZERO_LITESTREAM_BACKUP_URL: s3://acme-zero-backups/v1/ volumes: - replication-manager-data:/data healthcheck: test: curl -f http://localhost:4849/keepalive interval: 5s start_period: 10m view-syncer: image: rocicorp/zero:{version} ports: - 4848:4848 stop_grace_period: 10m depends_on: replication-manager: condition: service_healthy environment: ZERO_UPSTREAM_DB: postgres://postgres:pass@upstream-db:5432/zero ZERO_CVR_DB: postgres://postgres:pass@upstream-db:5432/zero ZERO_REPLICA_FILE: /data/replica.db ZERO_ADMIN_PASSWORD: pickanewpassword ZERO_QUERY_URL: https://api.example.com/api/zero/query ZERO_MUTATE_URL: https://api.example.com/api/zero/mutate ZERO_ENABLE_CRUD_MUTATIONS: 'false' ZERO_CHANGE_STREAMER_URI: ws://replication-manager:4849/ ZERO_CHANGE_STREAMER_SECRET: pickanewsecret volumes: - view-syncer-data:/data healthcheck: test: curl -f http://localhost:4848/keepalive interval: 5s start_period: 10m upstream-db: image: postgres:18 environment: POSTGRES_DB: zero POSTGRES_PASSWORD: pass ports: - 5432:5432 command: postgres -c wal_level=logical healthcheck: test: pg_isready interval: 10s# replication-manager/fly.toml app = \"zero-replication-manager\" primary_region = \"iad\" kill_timeout = 300 [build] image = \"rocicorp/zero:{version}\" # Do not add [http_service] or [[services]] to this app. The # replication-manager serves Zero's internal replication protocol and should # only be reachable over Fly private networking at: # ws://zero-replication-manager.internal:4849/ # # Since this app does not have [http_service], use a top-level Machine check. [checks] [checks.replication_manager] type = \"http\" port = 4849 path = \"/\" interval = \"5s\" timeout = \"5s\" grace_period = \"10m\" [mounts] source = \"replication_data\" destination = \"/data\" [env] ZERO_UPSTREAM_DB = \"postgresql://postgres:pass@db.internal:5432/zero\" ZERO_CVR_DB = \"postgresql://postgres:pass@pgbouncer.internal:5432/zero\" ZERO_ADMIN_PASSWORD = \"pickanewpassword\" ZERO_CHANGE_STREAMER_SECRET = \"pickanewsecret\" ZERO_REPLICA_FILE = \"/data/replica.db\" ZERO_NUM_SYNC_WORKERS = \"0\" ZERO_LITESTREAM_BACKUP_URL = \"s3://acme-zero-backups/v1/\" # view-syncer/fly.toml app = \"zero-view-syncer\" primary_region = \"iad\" kill_timeout = 300 [build] image = \"rocicorp/zero:{version}\" # If you run more than one view-syncer on Fly, add sticky routing # (for example Fly Replay / replay_cache) so clients stay on one machine. [http_service] internal_port = 4848 force_https = true auto_stop_machines = \"off\" min_machines_running = 1 # View-syncers are public, so their health checks attach to [http_service]. [[http_service.checks]] protocol = \"https\" path = \"/\" interval = \"5s\" timeout = \"5s\" grace_period = \"10m\" [mounts] source = \"view_syncer_data\" destination = \"/data\" [env] ZERO_UPSTREAM_DB = \"postgresql://postgres:pass@db.internal:5432/zero\" ZERO_CVR_DB = \"postgresql://postgres:pass@pgbouncer.internal:5432/zero\" ZERO_ADMIN_PASSWORD = \"pickanewpassword\" ZERO_QUERY_URL = \"https://api.example.com/api/zero/query\" ZERO_MUTATE_URL = \"https://api.example.com/api/zero/mutate\" ZERO_ENABLE_CRUD_MUTATIONS = \"false\" ZERO_REPLICA_FILE = \"/data/replica.db\" ZERO_CHANGE_STREAMER_URI = \"ws://zero-replication-manager.internal:4849/\" ZERO_CHANGE_STREAMER_SECRET = \"pickanewsecret\"/// <reference path=\"./.sst/platform/config.d.ts\" /> export default $config({ app(input) { return { name: 'zero', home: 'aws', removal: input?.stage === 'production' ? 'retain' : 'remove' } }, async run() { const backups = new sst.aws.Bucket('ZeroBackups') const vpc = new sst.aws.Vpc('ZeroVpc') const cluster = new sst.aws.Cluster('ZeroCluster', { vpc }) const commonEnv = { ZERO_UPSTREAM_DB: 'postgresql://postgres:pass@postgres:5432/zero', ZERO_CVR_DB: 'postgresql://postgres:pass@pgbouncer:5432/zero', ZERO_ADMIN_PASSWORD: 'pickanewpassword', ZERO_CHANGE_STREAMER_SECRET: 'pickanewsecret', ZERO_REPLICA_FILE: 'replica.db' } const replicationManager = new sst.aws.Service( 'ReplicationManager', { cluster, image: 'rocicorp/zero:{version}', cpu: '1 vCPU', memory: '2 GB', environment: { ...commonEnv, ZERO_NUM_SYNC_WORKERS: '0', ZERO_LITESTREAM_BACKUP_URL: `s3://${backups.name}/v1/` }, health: { command: [ 'CMD-SHELL', 'curl -f http://localhost:4849/keepalive || exit 1' ], startPeriod: '300 seconds' }, loadBalancer: { public: false, ports: [{listen: '80/http', forward: '4849/http'}] }, transform: { service: { healthCheckGracePeriodSeconds: 600 }, target: { healthCheck: { enabled: true, path: '/keepalive', protocol: 'HTTP', interval: 5, timeout: 3, healthyThreshold: 2 } } } } ) new sst.aws.Service( 'ViewSyncer', { cluster, image: 'rocicorp/zero:{version}', cpu: '2 vCPU', memory: '4 GB', environment: { ...commonEnv, ZERO_QUERY_URL: 'https://api.example.com/api/zero/query', ZERO_MUTATE_URL: 'https://api.example.com/api/zero/mutate', ZERO_ENABLE_CRUD_MUTATIONS: 'false', ZERO_CHANGE_STREAMER_URI: replicationManager.url }, health: { command: [ 'CMD-SHELL', 'curl -f http://localhost:4848/keepalive || exit 1' ], startPeriod: '300 seconds' }, loadBalancer: { public: true, ports: [{listen: '80/http', forward: '4848/http'}] }, transform: { service: { healthCheckGracePeriodSeconds: 600 }, target: { healthCheck: { enabled: true, path: '/keepalive', protocol: 'HTTP', interval: 5, timeout: 3, healthyThreshold: 2 }, stickiness: { enabled: true, type: 'lb_cookie', cookieDuration: 120 } } } }, {dependsOn: [replicationManager]} ) } })apiVersion: apps/v1 kind: Deployment metadata: name: replication-manager spec: replicas: 2 selector: matchLabels: app: replication-manager template: metadata: labels: app: replication-manager spec: terminationGracePeriodSeconds: 600 containers: - name: replication-manager image: rocicorp/zero:{version} ports: - name: http containerPort: 4849 env: - name: ZERO_UPSTREAM_DB value: postgresql://postgres:pass@postgres:5432/zero - name: ZERO_CVR_DB value: postgresql://postgres:pass@pgbouncer:5432/zero - name: ZERO_ADMIN_PASSWORD value: pickanewpassword - name: ZERO_CHANGE_STREAMER_SECRET value: pickanewsecret - name: ZERO_REPLICA_FILE value: /data/replica.db - name: ZERO_NUM_SYNC_WORKERS value: '0' - name: ZERO_LITESTREAM_BACKUP_URL value: s3://acme-zero-backups/v1/ volumeMounts: - name: data mountPath: /data startupProbe: httpGet: path: / port: http periodSeconds: 5 failureThreshold: 120 readinessProbe: httpGet: path: / port: http periodSeconds: 5 livenessProbe: httpGet: path: /keepalive port: http periodSeconds: 10 volumes: - name: data emptyDir: {} --- apiVersion: v1 kind: Service metadata: name: replication-manager-service spec: type: ClusterIP selector: app: replication-manager ports: - name: http port: 4849 targetPort: http --- apiVersion: apps/v1 kind: Deployment metadata: name: view-syncer spec: replicas: 2 selector: matchLabels: app: view-syncer template: metadata: labels: app: view-syncer spec: terminationGracePeriodSeconds: 600 containers: - name: view-syncer image: rocicorp/zero:{version} ports: - name: http containerPort: 4848 env: - name: ZERO_UPSTREAM_DB value: postgresql://postgres:pass@postgres:5432/zero - name: ZERO_CVR_DB value: postgresql://postgres:pass@pgbouncer:5432/zero - name: ZERO_ADMIN_PASSWORD value: pickanewpassword - name: ZERO_QUERY_URL value: https://api.example.com/api/zero/query - name: ZERO_MUTATE_URL value: https://api.example.com/api/zero/mutate - name: ZERO_ENABLE_CRUD_MUTATIONS value: 'false' - name: ZERO_REPLICA_FILE value: /data/replica.db - name: ZERO_CHANGE_STREAMER_URI value: ws://replication-manager-service:4849/ - name: ZERO_CHANGE_STREAMER_SECRET value: pickanewsecret lifecycle: preStop: exec: command: ['sh', '-c', 'sleep 10'] volumeMounts: - name: data mountPath: /data startupProbe: httpGet: path: / port: http periodSeconds: 5 failureThreshold: 120 readinessProbe: httpGet: path: / port: http periodSeconds: 5 livenessProbe: httpGet: path: /keepalive port: http periodSeconds: 10 volumes: - name: data emptyDir: {} --- apiVersion: v1 kind: Service metadata: name: view-syncer-service spec: type: LoadBalancer selector: app: view-syncer sessionAffinity: ClientIP ports: - name: http port: 4848 targetPort: http In multi-node deployments, set ZERO_LITESTREAM_BACKUP_URL on each replication-manager and point them at the same backup folder, for example s3://acme-zero-backups/v1/. End the URL with /. View-syncers obtain backup information from the replication-manager. The view-syncers in the multi-node topology can be horizontally scaled as needed. If restores or initial syncs take a while, configure your orchestrator to allow a startup grace period before treating startup checks as a failure. Ten minutes is a good default for most apps. For example, Docker Compose uses healthcheck.start_period, Fly.io uses grace_period, and ECS services can use healthCheckGracePeriodSeconds. Increase it if replica restore or initial sync routinely takes longer. Likewise, during deploys, give zero-cache, replication-manager, and view-syncer a generous shutdown grace period so they can finish cleanup and drain websocket connections. High Availability Replication High-availability replication lets multiple replication-managers serve view-syncers at once. If one fails or is replaced, view-syncers can reconnect to another. The feature is enabled by default. To benefit from it: Run at least two replication-managers in separate failure domains, such as availability zones. Use the same upstream database, app ID, publications, change-streamer secret, and backup folder on all of them. Set ZERO_LITESTREAM_BACKUP_URL to a folder URL ending in /, such as s3://acme-zero-backups/v1/. Each manager writes to its own subfolder. Without the trailing slash, backups are placed alongside v1 rather than inside it. Give each manager its own local replica storage, with enough disk space for both the replica and its SQLite change log. Managers must not share writable SQLite files. The Kubernetes example uses a separate emptyDir per pod; the Compose example needs a separate volume for each manager. Set ZERO_CHANGE_STREAMER_URI on view-syncers to a private endpoint that routes to healthy managers. The load balancer must support WebSockets. Use / for readiness checks and /keepalive for liveness checks. Allow enough Postgres replication slots and WAL storage for all managers, including temporary replacements. Each manager uses its own replication slot and stores replication changes in SQLite. A new manager restores a backup and catches up while the others keep serving. This mode does not use the Postgres change DB. When upgrading a deployment that uses ZERO_CHANGE_STREAMER_MODE=discover, replace it with ZERO_CHANGE_STREAMER_URI on each view-syncer. HA mode does not support automatic discovery. To keep a non-HA deployment, see Legacy Replication. Backups require Litestream v5. The official Zero image includes it; other installations must set ZERO_LITESTREAM_EXECUTABLE_V5. Postgres-server failover needs its own configuration. See the provider-specific guidance. Legacy Replication Legacy replication uses one replication-manager and stores replication changes in the Postgres change DB. It still supports multiple view-syncers. To keep this mode when upgrading, set ZERO_UPSTREAM_PG_HIGH_AVAILABILITY_REPLICATION=false on every node. Keep access to ZERO_CHANGE_DB, which defaults to the upstream database. V5 backups, V5 restores, and slot-per-replica can stay enabled. If your deployment has already used HA replication, follow Rolling Back High Availability Replication first. Keeping Legacy Backups and Restores Litestream v0.3.x backups and restores are deprecated. To keep an existing V3 backup setup, set all four options on every node before upgrading: ZERO_UPSTREAM_PG_HIGH_AVAILABILITY_REPLICATION=false ZERO_UPSTREAM_PG_REPLICATION_SLOT_PER_REPLICA=false ZERO_LITESTREAM_RESTORE_USING_V5=false ZERO_LITESTREAM_BACKUP_USING_V5=false Keep the existing backup URL, storage credentials, and change DB configuration. The official Zero image includes the V3 executable and YAML configuration. Other installations must set ZERO_LITESTREAM_EXECUTABLE and ZERO_LITESTREAM_CONFIG_PATH to Rocicorp's compatible v0.3.x executable and configuration. V5 can restore unencrypted V3 backups, so those deployments can keep ZERO_LITESTREAM_RESTORE_USING_V5=true. Age-encrypted V3 backups require the legacy restore path. V3 cannot restore V5 backups. Rolling Back High Availability Replication To return an HA deployment to legacy replication with one manager: Roll back clients and API servers as needed, then view-syncers. Configure one replacement replication-manager with: ZERO_UPSTREAM_PG_HIGH_AVAILABILITY_REPLICATION=false ZERO_UPSTREAM_PG_REPLICATION_SLOT_PER_REPLICA=true ZERO_LITESTREAM_RESTORE_USING_V5=true ZERO_LITESTREAM_BACKUP_USING_V5=true Keep the same backup folder and app configuration. Restore access to ZERO_CHANGE_DB, or the upstream database if that setting was unset. Wait for the replacement to restore its backup and become ready, then retire the HA managers. HA mode does not maintain the Postgres change log, so the replacement rebuilds it from the backup. Keep slot-per-replica and V5 backups enabled during this transition. Disabling slot-per-replica at the same time can require a full resync. Rolling back to an older Zero version that does not understand replica-specific backup paths can also require a full resync. Replica Lifecycle Zero-cache is backed by a SQLite replica of your database. The SQLite replica uses upstream Postgres as the source of truth. If the replica is missing or a litestream restore fails, the replication-manager will resync the replica from upstream on the next start. Rebuilding Affected Replicas Some replication fixes require rebuilding affected replicas from Postgres. Rebuild an existing replica if it contains: Timestamp keys just before 1970 or date keys in years 1–99 that were stored incorrectly during replication. float4 keys or timestamp keys affected by precision errors during initial sync. Rows merged because an unpublished generated column was omitted from a composite primary key. Upgrading does not repair these stored values, and restoring the same backup preserves the incorrect data. Let pending client mutations reach the server, then follow Rebuilding from Postgres. Performance You want to optimize disk IOPS for the serving replica, since this is the file that is read by the view-syncers to run IVM-based queries, and one of the main bottlenecks for query hydration performance. View syncer's IVM is \"hydrate once, then incrementally push diffs\" against the ZQL pipeline, so performance is mostly about: How fast the server can materialize a subscription the first time (hydration). How fast it can keep it up to date (IVM advancement). Different bottlenecks dominate each phase. Hydration SQLite read cost: hydration is essentially \"run the query against the replica and stream all matching rows into the pipeline\", so it's bounded by SQLite scan/index performance + result size. Churn / TTL eviction: if queries get evicted (inactive long enough) and then get re-requested, you pay hydration again. Custom query transform latency: the HTTP request from zero-cache to your API at ZERO_QUERY_URL does transform/authorization for queries, adding network + CPU before hydration starts. IVM advancement Replication throughput: the view-syncer can only advance when the replicator commits and emits version-ready. If upstream replication is behind, query advancement is capped by how fast the replica advances. Change volume per transaction: advancement cost scales with number of changed rows, not number of queries. Circuit breaker behavior: if advancement looks like it'll take longer than rehydrating, zero-cache intentionally aborts and resets pipelines (which trades \"slow incremental\" for \"rehydrate\"). System-level Number of client groups per sync worker: each client group has its own pipelines; CPU and memory per group limits how many can be \"fast\" at once. Since Node is single-threaded, one client group can technically starve other groups. This is handled with time slicing and can be configured with the yield parameters, e.g. ZERO_YIELD_THRESHOLD_MS. SQLite concurrency limits: it's designed here for one writer (replicator) + many concurrent readers (view-syncer snapshots). It scales, but very heavy read workloads can still contend on cache/IO. Network to clients: even if IVM is fast, it can take time to send data over websocket. This can be improved by using CDNs (like CloudFront) that improve routing. Network between services: for a single-region deployment, all services should be colocated. Networking View syncers must be publicly reachable by clients on port 4848. The replication-manager must only be reachable by view-syncers over your private network on port 4849. The replication-manager serves Zero's internal replication protocol. Keep it behind private networking such as a private service address, internal load balancer, or Kubernetes ClusterIP service. Also set ZERO_CHANGE_STREAMER_SECRET to the same value on the replication-manager and on every view-syncer. The replication-manager then refuses replication connections that do not present the secret. Without it, anything that can reach port 4849 can read the replication stream, and the replication-manager logs a warning on startup. A single-node zero-cache generates its own secret, so this only applies to multi-node deployments. The external load balancer for view-syncers must support websockets, and can use the health check at /keepalive to verify view-syncers are healthy. The replication-manager should also have a /keepalive health check, but that check should run through private infrastructure rather than a public load balancer. Sticky Sessions View syncers are designed to be disposable, but since they keep hydrated query pipelines in memory, it's important to try to keep clients connected to the same instance. If a reconnect/refresh lands on a different instance, that instance usually has to rehydrate instead of reusing warm state. If you are seeing a lot of Rehome errors, you may need to enable sticky sessions. Two instances can end up doing redundant hydration/advancement work for the same clientGroupID, and the \"loser\" will eventually force clients to reconnect. Rolling Updates Zero supports zero-downtime updates by rolling out changes in the following order: Roll out the replication-managers and wait for them to become ready. Upgrade view-syncers (if they come up before the replication-manager, they'll sit in retry loops until the manager is updated). Update the API servers (your mutate and query endpoints). Update client(s). After most clients have refreshed, run contract migrations to drop or rename obsolete columns/tables. Rolling out Zero version changes and schema changes together is complicated because both require specific ordering, and the ordering depends on the type of schema change. For this reason, we recommend separating the two types of changes into different PRs and deployments. Client/Server Version Compatibility Servers are compatible with any client of same major version, and with clients one major version back. For example, server 2.2.0 is compatible with: Client 2.3.0 (same major version) Client 2.1.0 (same major version) Client 1.0.0 (previous major version) But server 2.2.0 is not compatible with: Client 3.0.0 (next major version) Client 0.1.0 (two major versions back) To upgrade Zero to a new major version, first deploy the new zero-cache, then the new frontend. Configuration The zero-cache image is configured via environment variables. See zero-cache Config for available options.",
     "headings": [
       {
         "text": "Docker Images",
@@ -8073,6 +8087,10 @@
       {
         "text": "Replica Lifecycle",
         "id": "replica-lifecycle"
+      },
+      {
+        "text": "Rebuilding Affected Replicas",
+        "id": "rebuilding-affected-replicas"
       },
       {
         "text": "Performance",
@@ -8114,7 +8132,7 @@
     "kind": "page"
   },
   {
-    "id": "604-self-host#docker-images",
+    "id": "605-self-host#docker-images",
     "title": "Self-Hosting Zero",
     "searchTitle": "Docker Images",
     "sectionTitle": "Docker Images",
@@ -8124,7 +8142,7 @@
     "kind": "section"
   },
   {
-    "id": "605-self-host#minimum-viable-strategy",
+    "id": "606-self-host#minimum-viable-strategy",
     "title": "Self-Hosting Zero",
     "searchTitle": "Minimum Viable Strategy",
     "sectionTitle": "Minimum Viable Strategy",
@@ -8134,27 +8152,27 @@
     "kind": "section"
   },
   {
-    "id": "606-self-host#maximal-strategy",
+    "id": "607-self-host#maximal-strategy",
     "title": "Self-Hosting Zero",
     "searchTitle": "Maximal Strategy",
     "sectionTitle": "Maximal Strategy",
     "sectionId": "maximal-strategy",
     "url": "/docs/self-host",
-    "content": "Once you reach the limits of the single-node deployment, you can split zero-cache into a multi-node topology. This is more expensive to run, but it gives you more flexibility and scalability. High-availability replication lets you run several replication-managers as well as several view-syncers. Here are equivalent multi-node configurations for the same topology on a few common deployment targets: services: replication-manager: image: rocicorp/zero:{version} # Do not expose the RM to the public internet - only view-syncers expose: - 4849 stop_grace_period: 10m depends_on: upstream-db: condition: service_healthy environment: ZERO_UPSTREAM_DB: postgres://postgres:pass@upstream-db:5432/zero ZERO_CVR_DB: postgres://postgres:pass@upstream-db:5432/zero ZERO_REPLICA_FILE: /data/replica.db ZERO_ADMIN_PASSWORD: pickanewpassword ZERO_CHANGE_STREAMER_SECRET: pickanewsecret ZERO_NUM_SYNC_WORKERS: 0 ZERO_LITESTREAM_BACKUP_URL: s3://acme-zero-backups/v1/ volumes: - replication-manager-data:/data healthcheck: test: curl -f http://localhost:4849/keepalive interval: 5s start_period: 10m view-syncer: image: rocicorp/zero:{version} ports: - 4848:4848 stop_grace_period: 10m depends_on: replication-manager: condition: service_healthy environment: ZERO_UPSTREAM_DB: postgres://postgres:pass@upstream-db:5432/zero ZERO_CVR_DB: postgres://postgres:pass@upstream-db:5432/zero ZERO_REPLICA_FILE: /data/replica.db ZERO_ADMIN_PASSWORD: pickanewpassword ZERO_QUERY_URL: https://api.example.com/api/zero/query ZERO_MUTATE_URL: https://api.example.com/api/zero/mutate ZERO_ENABLE_CRUD_MUTATIONS: 'false' ZERO_CHANGE_STREAMER_URI: ws://replication-manager:4849/ ZERO_CHANGE_STREAMER_SECRET: pickanewsecret volumes: - view-syncer-data:/data healthcheck: test: curl -f http://localhost:4848/keepalive interval: 5s start_period: 10m upstream-db: image: postgres:18 environment: POSTGRES_DB: zero POSTGRES_PASSWORD: pass ports: - 5432:5432 command: postgres -c wal_level=logical healthcheck: test: pg_isready interval: 10s# replication-manager/fly.toml app = \"zero-replication-manager\" primary_region = \"iad\" kill_timeout = 300 [build] image = \"rocicorp/zero:{version}\" # Do not add [http_service] or [[services]] to this app. The # replication-manager serves Zero's internal replication protocol and should # only be reachable over Fly private networking at: # ws://zero-replication-manager.internal:4849/ # # Since this app does not have [http_service], use a top-level Machine check. [checks] [checks.replication_manager] type = \"http\" port = 4849 path = \"/\" interval = \"5s\" timeout = \"5s\" grace_period = \"10m\" [mounts] source = \"replication_data\" destination = \"/data\" [env] ZERO_UPSTREAM_DB = \"postgresql://postgres:pass@db.internal:5432/zero\" ZERO_CVR_DB = \"postgresql://postgres:pass@pgbouncer.internal:5432/zero\" ZERO_ADMIN_PASSWORD = \"pickanewpassword\" ZERO_CHANGE_STREAMER_SECRET = \"pickanewsecret\" ZERO_REPLICA_FILE = \"/data/replica.db\" ZERO_NUM_SYNC_WORKERS = \"0\" ZERO_LITESTREAM_BACKUP_URL = \"s3://acme-zero-backups/v1/\" # view-syncer/fly.toml app = \"zero-view-syncer\" primary_region = \"iad\" kill_timeout = 300 [build] image = \"rocicorp/zero:{version}\" # If you run more than one view-syncer on Fly, add sticky routing # (for example Fly Replay / replay_cache) so clients stay on one machine. [http_service] internal_port = 4848 force_https = true auto_stop_machines = \"off\" min_machines_running = 1 # View-syncers are public, so their health checks attach to [http_service]. [[http_service.checks]] protocol = \"https\" path = \"/\" interval = \"5s\" timeout = \"5s\" grace_period = \"10m\" [mounts] source = \"view_syncer_data\" destination = \"/data\" [env] ZERO_UPSTREAM_DB = \"postgresql://postgres:pass@db.internal:5432/zero\" ZERO_CVR_DB = \"postgresql://postgres:pass@pgbouncer.internal:5432/zero\" ZERO_ADMIN_PASSWORD = \"pickanewpassword\" ZERO_QUERY_URL = \"https://api.example.com/api/zero/query\" ZERO_MUTATE_URL = \"https://api.example.com/api/zero/mutate\" ZERO_ENABLE_CRUD_MUTATIONS = \"false\" ZERO_REPLICA_FILE = \"/data/replica.db\" ZERO_CHANGE_STREAMER_URI = \"ws://zero-replication-manager.internal:4849/\" ZERO_CHANGE_STREAMER_SECRET = \"pickanewsecret\"/// <reference path=\"./.sst/platform/config.d.ts\" /> export default $config({ app(input) { return { name: 'zero', home: 'aws', removal: input?.stage === 'production' ? 'retain' : 'remove' } }, async run() { const backups = new sst.aws.Bucket('ZeroBackups') const vpc = new sst.aws.Vpc('ZeroVpc') const cluster = new sst.aws.Cluster('ZeroCluster', { vpc }) const commonEnv = { ZERO_UPSTREAM_DB: 'postgresql://postgres:pass@postgres:5432/zero', ZERO_CVR_DB: 'postgresql://postgres:pass@pgbouncer:5432/zero', ZERO_ADMIN_PASSWORD: 'pickanewpassword', ZERO_CHANGE_STREAMER_SECRET: 'pickanewsecret', ZERO_REPLICA_FILE: 'replica.db' } const replicationManager = new sst.aws.Service( 'ReplicationManager', { cluster, image: 'rocicorp/zero:{version}', cpu: '1 vCPU', memory: '2 GB', environment: { ...commonEnv, ZERO_NUM_SYNC_WORKERS: '0', ZERO_LITESTREAM_BACKUP_URL: `s3://${backups.name}/v1/` }, health: { command: [ 'CMD-SHELL', 'curl -f http://localhost:4849/keepalive || exit 1' ], startPeriod: '300 seconds' }, loadBalancer: { public: false, ports: [{listen: '80/http', forward: '4849/http'}] }, transform: { service: { healthCheckGracePeriodSeconds: 600 }, target: { healthCheck: { enabled: true, path: '/keepalive', protocol: 'HTTP', interval: 5, timeout: 3, healthyThreshold: 2 } } } } ) new sst.aws.Service( 'ViewSyncer', { cluster, image: 'rocicorp/zero:{version}', cpu: '2 vCPU', memory: '4 GB', environment: { ...commonEnv, ZERO_QUERY_URL: 'https://api.example.com/api/zero/query', ZERO_MUTATE_URL: 'https://api.example.com/api/zero/mutate', ZERO_ENABLE_CRUD_MUTATIONS: 'false', ZERO_CHANGE_STREAMER_URI: replicationManager.url }, health: { command: [ 'CMD-SHELL', 'curl -f http://localhost:4848/keepalive || exit 1' ], startPeriod: '300 seconds' }, loadBalancer: { public: true, ports: [{listen: '80/http', forward: '4848/http'}] }, transform: { service: { healthCheckGracePeriodSeconds: 600 }, target: { healthCheck: { enabled: true, path: '/keepalive', protocol: 'HTTP', interval: 5, timeout: 3, healthyThreshold: 2 }, stickiness: { enabled: true, type: 'lb_cookie', cookieDuration: 120 } } } }, {dependsOn: [replicationManager]} ) } })apiVersion: apps/v1 kind: Deployment metadata: name: replication-manager spec: replicas: 2 selector: matchLabels: app: replication-manager template: metadata: labels: app: replication-manager spec: terminationGracePeriodSeconds: 600 containers: - name: replication-manager image: rocicorp/zero:{version} ports: - name: http containerPort: 4849 env: - name: ZERO_UPSTREAM_DB value: postgresql://postgres:pass@postgres:5432/zero - name: ZERO_CVR_DB value: postgresql://postgres:pass@pgbouncer:5432/zero - name: ZERO_ADMIN_PASSWORD value: pickanewpassword - name: ZERO_CHANGE_STREAMER_SECRET value: pickanewsecret - name: ZERO_REPLICA_FILE value: /data/replica.db - name: ZERO_NUM_SYNC_WORKERS value: '0' - name: ZERO_LITESTREAM_BACKUP_URL value: s3://acme-zero-backups/v1/ volumeMounts: - name: data mountPath: /data startupProbe: httpGet: path: / port: http periodSeconds: 5 failureThreshold: 120 readinessProbe: httpGet: path: / port: http periodSeconds: 5 livenessProbe: httpGet: path: /keepalive port: http periodSeconds: 10 volumes: - name: data emptyDir: {} --- apiVersion: v1 kind: Service metadata: name: replication-manager-service spec: type: ClusterIP selector: app: replication-manager ports: - name: http port: 4849 targetPort: http --- apiVersion: apps/v1 kind: Deployment metadata: name: view-syncer spec: replicas: 2 selector: matchLabels: app: view-syncer template: metadata: labels: app: view-syncer spec: terminationGracePeriodSeconds: 600 containers: - name: view-syncer image: rocicorp/zero:{version} ports: - name: http containerPort: 4848 env: - name: ZERO_UPSTREAM_DB value: postgresql://postgres:pass@postgres:5432/zero - name: ZERO_CVR_DB value: postgresql://postgres:pass@pgbouncer:5432/zero - name: ZERO_ADMIN_PASSWORD value: pickanewpassword - name: ZERO_QUERY_URL value: https://api.example.com/api/zero/query - name: ZERO_MUTATE_URL value: https://api.example.com/api/zero/mutate - name: ZERO_ENABLE_CRUD_MUTATIONS value: 'false' - name: ZERO_REPLICA_FILE value: /data/replica.db - name: ZERO_CHANGE_STREAMER_URI value: ws://replication-manager-service:4849/ - name: ZERO_CHANGE_STREAMER_SECRET value: pickanewsecret lifecycle: preStop: exec: command: ['sh', '-c', 'sleep 10'] volumeMounts: - name: data mountPath: /data startupProbe: httpGet: path: / port: http periodSeconds: 5 failureThreshold: 120 readinessProbe: httpGet: path: / port: http periodSeconds: 5 livenessProbe: httpGet: path: /keepalive port: http periodSeconds: 10 volumes: - name: data emptyDir: {} --- apiVersion: v1 kind: Service metadata: name: view-syncer-service spec: type: LoadBalancer selector: app: view-syncer sessionAffinity: ClientIP ports: - name: http port: 4848 targetPort: http In multi-node deployments, set ZERO_LITESTREAM_BACKUP_URL on each replication-manager and point them at the same backup folder, for example s3://acme-zero-backups/v1/. End the URL with /. View-syncers obtain backup information from the replication-manager. The view-syncers in the multi-node topology can be horizontally scaled as needed. If restores or initial syncs take a while, configure your orchestrator to allow a startup grace period before treating startup checks as a failure. Ten minutes is a good default for most apps. For example, Docker Compose uses healthcheck.start_period, Fly.io uses grace_period, and ECS services can use healthCheckGracePeriodSeconds. Increase it if replica restore or initial sync routinely takes longer. Likewise, during deploys, give zero-cache, replication-manager, and view-syncer a generous shutdown grace period so they can finish cleanup and drain websocket connections. High Availability Replication High-availability replication lets multiple replication-managers serve view-syncers at once. If one fails or is replaced, view-syncers can reconnect to another. The feature is enabled by default. To benefit from it: Run at least two replication-managers in separate failure domains, such as availability zones. Use the same upstream database, app ID, publications, change-streamer secret, and backup folder on all of them. Give each manager its own local replica storage. Managers must not share writable SQLite files. The Kubernetes example uses a separate emptyDir per pod; the Compose example needs a separate volume for each manager. Set ZERO_CHANGE_STREAMER_URI on view-syncers to a private endpoint that routes to healthy managers. The load balancer must support WebSockets. Use / for readiness checks and /keepalive for liveness checks. Allow enough Postgres replication slots and WAL storage for all managers, including temporary replacements. Each manager uses its own replication slot and stores replication changes in SQLite. A new manager restores a backup and catches up while the others keep serving. This mode does not use the Postgres change DB. When upgrading a deployment that uses ZERO_CHANGE_STREAMER_MODE=discover, replace it with ZERO_CHANGE_STREAMER_URI on each view-syncer. HA mode does not support automatic discovery. To keep a non-HA deployment, see Legacy Replication. Backups require Litestream v5. The official Zero image includes it; other installations must set ZERO_LITESTREAM_EXECUTABLE_V5. Postgres-server failover needs its own configuration. See the provider-specific guidance.",
+    "content": "Once you reach the limits of the single-node deployment, you can split zero-cache into a multi-node topology. This is more expensive to run, but it gives you more flexibility and scalability. High-availability replication lets you run several replication-managers as well as several view-syncers. Here are equivalent multi-node configurations for the same topology on a few common deployment targets: services: replication-manager: image: rocicorp/zero:{version} # Do not expose the RM to the public internet - only view-syncers expose: - 4849 stop_grace_period: 10m depends_on: upstream-db: condition: service_healthy environment: ZERO_UPSTREAM_DB: postgres://postgres:pass@upstream-db:5432/zero ZERO_CVR_DB: postgres://postgres:pass@upstream-db:5432/zero ZERO_REPLICA_FILE: /data/replica.db ZERO_ADMIN_PASSWORD: pickanewpassword ZERO_CHANGE_STREAMER_SECRET: pickanewsecret ZERO_NUM_SYNC_WORKERS: 0 ZERO_LITESTREAM_BACKUP_URL: s3://acme-zero-backups/v1/ volumes: - replication-manager-data:/data healthcheck: test: curl -f http://localhost:4849/keepalive interval: 5s start_period: 10m view-syncer: image: rocicorp/zero:{version} ports: - 4848:4848 stop_grace_period: 10m depends_on: replication-manager: condition: service_healthy environment: ZERO_UPSTREAM_DB: postgres://postgres:pass@upstream-db:5432/zero ZERO_CVR_DB: postgres://postgres:pass@upstream-db:5432/zero ZERO_REPLICA_FILE: /data/replica.db ZERO_ADMIN_PASSWORD: pickanewpassword ZERO_QUERY_URL: https://api.example.com/api/zero/query ZERO_MUTATE_URL: https://api.example.com/api/zero/mutate ZERO_ENABLE_CRUD_MUTATIONS: 'false' ZERO_CHANGE_STREAMER_URI: ws://replication-manager:4849/ ZERO_CHANGE_STREAMER_SECRET: pickanewsecret volumes: - view-syncer-data:/data healthcheck: test: curl -f http://localhost:4848/keepalive interval: 5s start_period: 10m upstream-db: image: postgres:18 environment: POSTGRES_DB: zero POSTGRES_PASSWORD: pass ports: - 5432:5432 command: postgres -c wal_level=logical healthcheck: test: pg_isready interval: 10s# replication-manager/fly.toml app = \"zero-replication-manager\" primary_region = \"iad\" kill_timeout = 300 [build] image = \"rocicorp/zero:{version}\" # Do not add [http_service] or [[services]] to this app. The # replication-manager serves Zero's internal replication protocol and should # only be reachable over Fly private networking at: # ws://zero-replication-manager.internal:4849/ # # Since this app does not have [http_service], use a top-level Machine check. [checks] [checks.replication_manager] type = \"http\" port = 4849 path = \"/\" interval = \"5s\" timeout = \"5s\" grace_period = \"10m\" [mounts] source = \"replication_data\" destination = \"/data\" [env] ZERO_UPSTREAM_DB = \"postgresql://postgres:pass@db.internal:5432/zero\" ZERO_CVR_DB = \"postgresql://postgres:pass@pgbouncer.internal:5432/zero\" ZERO_ADMIN_PASSWORD = \"pickanewpassword\" ZERO_CHANGE_STREAMER_SECRET = \"pickanewsecret\" ZERO_REPLICA_FILE = \"/data/replica.db\" ZERO_NUM_SYNC_WORKERS = \"0\" ZERO_LITESTREAM_BACKUP_URL = \"s3://acme-zero-backups/v1/\" # view-syncer/fly.toml app = \"zero-view-syncer\" primary_region = \"iad\" kill_timeout = 300 [build] image = \"rocicorp/zero:{version}\" # If you run more than one view-syncer on Fly, add sticky routing # (for example Fly Replay / replay_cache) so clients stay on one machine. [http_service] internal_port = 4848 force_https = true auto_stop_machines = \"off\" min_machines_running = 1 # View-syncers are public, so their health checks attach to [http_service]. [[http_service.checks]] protocol = \"https\" path = \"/\" interval = \"5s\" timeout = \"5s\" grace_period = \"10m\" [mounts] source = \"view_syncer_data\" destination = \"/data\" [env] ZERO_UPSTREAM_DB = \"postgresql://postgres:pass@db.internal:5432/zero\" ZERO_CVR_DB = \"postgresql://postgres:pass@pgbouncer.internal:5432/zero\" ZERO_ADMIN_PASSWORD = \"pickanewpassword\" ZERO_QUERY_URL = \"https://api.example.com/api/zero/query\" ZERO_MUTATE_URL = \"https://api.example.com/api/zero/mutate\" ZERO_ENABLE_CRUD_MUTATIONS = \"false\" ZERO_REPLICA_FILE = \"/data/replica.db\" ZERO_CHANGE_STREAMER_URI = \"ws://zero-replication-manager.internal:4849/\" ZERO_CHANGE_STREAMER_SECRET = \"pickanewsecret\"/// <reference path=\"./.sst/platform/config.d.ts\" /> export default $config({ app(input) { return { name: 'zero', home: 'aws', removal: input?.stage === 'production' ? 'retain' : 'remove' } }, async run() { const backups = new sst.aws.Bucket('ZeroBackups') const vpc = new sst.aws.Vpc('ZeroVpc') const cluster = new sst.aws.Cluster('ZeroCluster', { vpc }) const commonEnv = { ZERO_UPSTREAM_DB: 'postgresql://postgres:pass@postgres:5432/zero', ZERO_CVR_DB: 'postgresql://postgres:pass@pgbouncer:5432/zero', ZERO_ADMIN_PASSWORD: 'pickanewpassword', ZERO_CHANGE_STREAMER_SECRET: 'pickanewsecret', ZERO_REPLICA_FILE: 'replica.db' } const replicationManager = new sst.aws.Service( 'ReplicationManager', { cluster, image: 'rocicorp/zero:{version}', cpu: '1 vCPU', memory: '2 GB', environment: { ...commonEnv, ZERO_NUM_SYNC_WORKERS: '0', ZERO_LITESTREAM_BACKUP_URL: `s3://${backups.name}/v1/` }, health: { command: [ 'CMD-SHELL', 'curl -f http://localhost:4849/keepalive || exit 1' ], startPeriod: '300 seconds' }, loadBalancer: { public: false, ports: [{listen: '80/http', forward: '4849/http'}] }, transform: { service: { healthCheckGracePeriodSeconds: 600 }, target: { healthCheck: { enabled: true, path: '/keepalive', protocol: 'HTTP', interval: 5, timeout: 3, healthyThreshold: 2 } } } } ) new sst.aws.Service( 'ViewSyncer', { cluster, image: 'rocicorp/zero:{version}', cpu: '2 vCPU', memory: '4 GB', environment: { ...commonEnv, ZERO_QUERY_URL: 'https://api.example.com/api/zero/query', ZERO_MUTATE_URL: 'https://api.example.com/api/zero/mutate', ZERO_ENABLE_CRUD_MUTATIONS: 'false', ZERO_CHANGE_STREAMER_URI: replicationManager.url }, health: { command: [ 'CMD-SHELL', 'curl -f http://localhost:4848/keepalive || exit 1' ], startPeriod: '300 seconds' }, loadBalancer: { public: true, ports: [{listen: '80/http', forward: '4848/http'}] }, transform: { service: { healthCheckGracePeriodSeconds: 600 }, target: { healthCheck: { enabled: true, path: '/keepalive', protocol: 'HTTP', interval: 5, timeout: 3, healthyThreshold: 2 }, stickiness: { enabled: true, type: 'lb_cookie', cookieDuration: 120 } } } }, {dependsOn: [replicationManager]} ) } })apiVersion: apps/v1 kind: Deployment metadata: name: replication-manager spec: replicas: 2 selector: matchLabels: app: replication-manager template: metadata: labels: app: replication-manager spec: terminationGracePeriodSeconds: 600 containers: - name: replication-manager image: rocicorp/zero:{version} ports: - name: http containerPort: 4849 env: - name: ZERO_UPSTREAM_DB value: postgresql://postgres:pass@postgres:5432/zero - name: ZERO_CVR_DB value: postgresql://postgres:pass@pgbouncer:5432/zero - name: ZERO_ADMIN_PASSWORD value: pickanewpassword - name: ZERO_CHANGE_STREAMER_SECRET value: pickanewsecret - name: ZERO_REPLICA_FILE value: /data/replica.db - name: ZERO_NUM_SYNC_WORKERS value: '0' - name: ZERO_LITESTREAM_BACKUP_URL value: s3://acme-zero-backups/v1/ volumeMounts: - name: data mountPath: /data startupProbe: httpGet: path: / port: http periodSeconds: 5 failureThreshold: 120 readinessProbe: httpGet: path: / port: http periodSeconds: 5 livenessProbe: httpGet: path: /keepalive port: http periodSeconds: 10 volumes: - name: data emptyDir: {} --- apiVersion: v1 kind: Service metadata: name: replication-manager-service spec: type: ClusterIP selector: app: replication-manager ports: - name: http port: 4849 targetPort: http --- apiVersion: apps/v1 kind: Deployment metadata: name: view-syncer spec: replicas: 2 selector: matchLabels: app: view-syncer template: metadata: labels: app: view-syncer spec: terminationGracePeriodSeconds: 600 containers: - name: view-syncer image: rocicorp/zero:{version} ports: - name: http containerPort: 4848 env: - name: ZERO_UPSTREAM_DB value: postgresql://postgres:pass@postgres:5432/zero - name: ZERO_CVR_DB value: postgresql://postgres:pass@pgbouncer:5432/zero - name: ZERO_ADMIN_PASSWORD value: pickanewpassword - name: ZERO_QUERY_URL value: https://api.example.com/api/zero/query - name: ZERO_MUTATE_URL value: https://api.example.com/api/zero/mutate - name: ZERO_ENABLE_CRUD_MUTATIONS value: 'false' - name: ZERO_REPLICA_FILE value: /data/replica.db - name: ZERO_CHANGE_STREAMER_URI value: ws://replication-manager-service:4849/ - name: ZERO_CHANGE_STREAMER_SECRET value: pickanewsecret lifecycle: preStop: exec: command: ['sh', '-c', 'sleep 10'] volumeMounts: - name: data mountPath: /data startupProbe: httpGet: path: / port: http periodSeconds: 5 failureThreshold: 120 readinessProbe: httpGet: path: / port: http periodSeconds: 5 livenessProbe: httpGet: path: /keepalive port: http periodSeconds: 10 volumes: - name: data emptyDir: {} --- apiVersion: v1 kind: Service metadata: name: view-syncer-service spec: type: LoadBalancer selector: app: view-syncer sessionAffinity: ClientIP ports: - name: http port: 4848 targetPort: http In multi-node deployments, set ZERO_LITESTREAM_BACKUP_URL on each replication-manager and point them at the same backup folder, for example s3://acme-zero-backups/v1/. End the URL with /. View-syncers obtain backup information from the replication-manager. The view-syncers in the multi-node topology can be horizontally scaled as needed. If restores or initial syncs take a while, configure your orchestrator to allow a startup grace period before treating startup checks as a failure. Ten minutes is a good default for most apps. For example, Docker Compose uses healthcheck.start_period, Fly.io uses grace_period, and ECS services can use healthCheckGracePeriodSeconds. Increase it if replica restore or initial sync routinely takes longer. Likewise, during deploys, give zero-cache, replication-manager, and view-syncer a generous shutdown grace period so they can finish cleanup and drain websocket connections. High Availability Replication High-availability replication lets multiple replication-managers serve view-syncers at once. If one fails or is replaced, view-syncers can reconnect to another. The feature is enabled by default. To benefit from it: Run at least two replication-managers in separate failure domains, such as availability zones. Use the same upstream database, app ID, publications, change-streamer secret, and backup folder on all of them. Set ZERO_LITESTREAM_BACKUP_URL to a folder URL ending in /, such as s3://acme-zero-backups/v1/. Each manager writes to its own subfolder. Without the trailing slash, backups are placed alongside v1 rather than inside it. Give each manager its own local replica storage, with enough disk space for both the replica and its SQLite change log. Managers must not share writable SQLite files. The Kubernetes example uses a separate emptyDir per pod; the Compose example needs a separate volume for each manager. Set ZERO_CHANGE_STREAMER_URI on view-syncers to a private endpoint that routes to healthy managers. The load balancer must support WebSockets. Use / for readiness checks and /keepalive for liveness checks. Allow enough Postgres replication slots and WAL storage for all managers, including temporary replacements. Each manager uses its own replication slot and stores replication changes in SQLite. A new manager restores a backup and catches up while the others keep serving. This mode does not use the Postgres change DB. When upgrading a deployment that uses ZERO_CHANGE_STREAMER_MODE=discover, replace it with ZERO_CHANGE_STREAMER_URI on each view-syncer. HA mode does not support automatic discovery. To keep a non-HA deployment, see Legacy Replication. Backups require Litestream v5. The official Zero image includes it; other installations must set ZERO_LITESTREAM_EXECUTABLE_V5. Postgres-server failover needs its own configuration. See the provider-specific guidance.",
     "kind": "section"
   },
   {
-    "id": "607-self-host#high-availability-replication",
+    "id": "608-self-host#high-availability-replication",
     "title": "Self-Hosting Zero",
     "searchTitle": "High Availability Replication",
     "sectionTitle": "High Availability Replication",
     "sectionId": "high-availability-replication",
     "url": "/docs/self-host",
-    "content": "High-availability replication lets multiple replication-managers serve view-syncers at once. If one fails or is replaced, view-syncers can reconnect to another. The feature is enabled by default. To benefit from it: Run at least two replication-managers in separate failure domains, such as availability zones. Use the same upstream database, app ID, publications, change-streamer secret, and backup folder on all of them. Give each manager its own local replica storage. Managers must not share writable SQLite files. The Kubernetes example uses a separate emptyDir per pod; the Compose example needs a separate volume for each manager. Set ZERO_CHANGE_STREAMER_URI on view-syncers to a private endpoint that routes to healthy managers. The load balancer must support WebSockets. Use / for readiness checks and /keepalive for liveness checks. Allow enough Postgres replication slots and WAL storage for all managers, including temporary replacements. Each manager uses its own replication slot and stores replication changes in SQLite. A new manager restores a backup and catches up while the others keep serving. This mode does not use the Postgres change DB. When upgrading a deployment that uses ZERO_CHANGE_STREAMER_MODE=discover, replace it with ZERO_CHANGE_STREAMER_URI on each view-syncer. HA mode does not support automatic discovery. To keep a non-HA deployment, see Legacy Replication. Backups require Litestream v5. The official Zero image includes it; other installations must set ZERO_LITESTREAM_EXECUTABLE_V5. Postgres-server failover needs its own configuration. See the provider-specific guidance.",
+    "content": "High-availability replication lets multiple replication-managers serve view-syncers at once. If one fails or is replaced, view-syncers can reconnect to another. The feature is enabled by default. To benefit from it: Run at least two replication-managers in separate failure domains, such as availability zones. Use the same upstream database, app ID, publications, change-streamer secret, and backup folder on all of them. Set ZERO_LITESTREAM_BACKUP_URL to a folder URL ending in /, such as s3://acme-zero-backups/v1/. Each manager writes to its own subfolder. Without the trailing slash, backups are placed alongside v1 rather than inside it. Give each manager its own local replica storage, with enough disk space for both the replica and its SQLite change log. Managers must not share writable SQLite files. The Kubernetes example uses a separate emptyDir per pod; the Compose example needs a separate volume for each manager. Set ZERO_CHANGE_STREAMER_URI on view-syncers to a private endpoint that routes to healthy managers. The load balancer must support WebSockets. Use / for readiness checks and /keepalive for liveness checks. Allow enough Postgres replication slots and WAL storage for all managers, including temporary replacements. Each manager uses its own replication slot and stores replication changes in SQLite. A new manager restores a backup and catches up while the others keep serving. This mode does not use the Postgres change DB. When upgrading a deployment that uses ZERO_CHANGE_STREAMER_MODE=discover, replace it with ZERO_CHANGE_STREAMER_URI on each view-syncer. HA mode does not support automatic discovery. To keep a non-HA deployment, see Legacy Replication. Backups require Litestream v5. The official Zero image includes it; other installations must set ZERO_LITESTREAM_EXECUTABLE_V5. Postgres-server failover needs its own configuration. See the provider-specific guidance.",
     "kind": "section"
   },
   {
-    "id": "608-self-host#legacy-replication",
+    "id": "609-self-host#legacy-replication",
     "title": "Self-Hosting Zero",
     "searchTitle": "Legacy Replication",
     "sectionTitle": "Legacy Replication",
@@ -8164,7 +8182,7 @@
     "kind": "section"
   },
   {
-    "id": "609-self-host#keeping-legacy-backups-and-restores",
+    "id": "610-self-host#keeping-legacy-backups-and-restores",
     "title": "Self-Hosting Zero",
     "searchTitle": "Keeping Legacy Backups and Restores",
     "sectionTitle": "Keeping Legacy Backups and Restores",
@@ -8174,7 +8192,7 @@
     "kind": "section"
   },
   {
-    "id": "610-self-host#rolling-back-high-availability-replication",
+    "id": "611-self-host#rolling-back-high-availability-replication",
     "title": "Self-Hosting Zero",
     "searchTitle": "Rolling Back High Availability Replication",
     "sectionTitle": "Rolling Back High Availability Replication",
@@ -8184,17 +8202,27 @@
     "kind": "section"
   },
   {
-    "id": "611-self-host#replica-lifecycle",
+    "id": "612-self-host#replica-lifecycle",
     "title": "Self-Hosting Zero",
     "searchTitle": "Replica Lifecycle",
     "sectionTitle": "Replica Lifecycle",
     "sectionId": "replica-lifecycle",
     "url": "/docs/self-host",
-    "content": "Zero-cache is backed by a SQLite replica of your database. The SQLite replica uses upstream Postgres as the source of truth. If the replica is missing or a litestream restore fails, the replication-manager will resync the replica from upstream on the next start.",
+    "content": "Zero-cache is backed by a SQLite replica of your database. The SQLite replica uses upstream Postgres as the source of truth. If the replica is missing or a litestream restore fails, the replication-manager will resync the replica from upstream on the next start. Rebuilding Affected Replicas Some replication fixes require rebuilding affected replicas from Postgres. Rebuild an existing replica if it contains: Timestamp keys just before 1970 or date keys in years 1–99 that were stored incorrectly during replication. float4 keys or timestamp keys affected by precision errors during initial sync. Rows merged because an unpublished generated column was omitted from a composite primary key. Upgrading does not repair these stored values, and restoring the same backup preserves the incorrect data. Let pending client mutations reach the server, then follow Rebuilding from Postgres.",
     "kind": "section"
   },
   {
-    "id": "612-self-host#performance",
+    "id": "613-self-host#rebuilding-affected-replicas",
+    "title": "Self-Hosting Zero",
+    "searchTitle": "Rebuilding Affected Replicas",
+    "sectionTitle": "Rebuilding Affected Replicas",
+    "sectionId": "rebuilding-affected-replicas",
+    "url": "/docs/self-host",
+    "content": "Some replication fixes require rebuilding affected replicas from Postgres. Rebuild an existing replica if it contains: Timestamp keys just before 1970 or date keys in years 1–99 that were stored incorrectly during replication. float4 keys or timestamp keys affected by precision errors during initial sync. Rows merged because an unpublished generated column was omitted from a composite primary key. Upgrading does not repair these stored values, and restoring the same backup preserves the incorrect data. Let pending client mutations reach the server, then follow Rebuilding from Postgres.",
+    "kind": "section"
+  },
+  {
+    "id": "614-self-host#performance",
     "title": "Self-Hosting Zero",
     "searchTitle": "Performance",
     "sectionTitle": "Performance",
@@ -8204,7 +8232,7 @@
     "kind": "section"
   },
   {
-    "id": "613-self-host#hydration",
+    "id": "615-self-host#hydration",
     "title": "Self-Hosting Zero",
     "searchTitle": "Hydration",
     "sectionTitle": "Hydration",
@@ -8214,7 +8242,7 @@
     "kind": "section"
   },
   {
-    "id": "614-self-host#ivm-advancement",
+    "id": "616-self-host#ivm-advancement",
     "title": "Self-Hosting Zero",
     "searchTitle": "IVM advancement",
     "sectionTitle": "IVM advancement",
@@ -8224,7 +8252,7 @@
     "kind": "section"
   },
   {
-    "id": "615-self-host#system-level",
+    "id": "617-self-host#system-level",
     "title": "Self-Hosting Zero",
     "searchTitle": "System-level",
     "sectionTitle": "System-level",
@@ -8234,7 +8262,7 @@
     "kind": "section"
   },
   {
-    "id": "616-self-host#networking",
+    "id": "618-self-host#networking",
     "title": "Self-Hosting Zero",
     "searchTitle": "Networking",
     "sectionTitle": "Networking",
@@ -8244,7 +8272,7 @@
     "kind": "section"
   },
   {
-    "id": "617-self-host#sticky-sessions",
+    "id": "619-self-host#sticky-sessions",
     "title": "Self-Hosting Zero",
     "searchTitle": "Sticky Sessions",
     "sectionTitle": "Sticky Sessions",
@@ -8254,7 +8282,7 @@
     "kind": "section"
   },
   {
-    "id": "618-self-host#rolling-updates",
+    "id": "620-self-host#rolling-updates",
     "title": "Self-Hosting Zero",
     "searchTitle": "Rolling Updates",
     "sectionTitle": "Rolling Updates",
@@ -8264,7 +8292,7 @@
     "kind": "section"
   },
   {
-    "id": "619-self-host#clientserver-version-compatibility",
+    "id": "621-self-host#clientserver-version-compatibility",
     "title": "Self-Hosting Zero",
     "searchTitle": "Client/Server Version Compatibility",
     "sectionTitle": "Client/Server Version Compatibility",
@@ -8274,7 +8302,7 @@
     "kind": "section"
   },
   {
-    "id": "620-self-host#configuration",
+    "id": "622-self-host#configuration",
     "title": "Self-Hosting Zero",
     "searchTitle": "Configuration",
     "sectionTitle": "Configuration",
@@ -8314,7 +8342,7 @@
     "kind": "page"
   },
   {
-    "id": "621-server-zql#creating-a-database",
+    "id": "623-server-zql#creating-a-database",
     "title": "ZQL on the Server",
     "searchTitle": "Creating a Database",
     "sectionTitle": "Creating a Database",
@@ -8324,7 +8352,7 @@
     "kind": "section"
   },
   {
-    "id": "622-server-zql#isolation-level",
+    "id": "624-server-zql#isolation-level",
     "title": "ZQL on the Server",
     "searchTitle": "Isolation Level",
     "sectionTitle": "Isolation Level",
@@ -8334,7 +8362,7 @@
     "kind": "section"
   },
   {
-    "id": "623-server-zql#custom-database",
+    "id": "625-server-zql#custom-database",
     "title": "ZQL on the Server",
     "searchTitle": "Custom Database",
     "sectionTitle": "Custom Database",
@@ -8344,7 +8372,7 @@
     "kind": "section"
   },
   {
-    "id": "624-server-zql#running-zql",
+    "id": "626-server-zql#running-zql",
     "title": "ZQL on the Server",
     "searchTitle": "Running ZQL",
     "sectionTitle": "Running ZQL",
@@ -8354,7 +8382,7 @@
     "kind": "section"
   },
   {
-    "id": "625-server-zql#ssr",
+    "id": "627-server-zql#ssr",
     "title": "ZQL on the Server",
     "searchTitle": "SSR",
     "sectionTitle": "SSR",
@@ -8386,7 +8414,7 @@
     "kind": "page"
   },
   {
-    "id": "626-solidjs#setup",
+    "id": "628-solidjs#setup",
     "title": "SolidJS",
     "searchTitle": "Setup",
     "sectionTitle": "Setup",
@@ -8396,7 +8424,7 @@
     "kind": "section"
   },
   {
-    "id": "627-solidjs#usage",
+    "id": "629-solidjs#usage",
     "title": "SolidJS",
     "searchTitle": "Usage",
     "sectionTitle": "Usage",
@@ -8406,7 +8434,7 @@
     "kind": "section"
   },
   {
-    "id": "628-solidjs#examples",
+    "id": "630-solidjs#examples",
     "title": "SolidJS",
     "searchTitle": "Examples",
     "sectionTitle": "Examples",
@@ -8442,7 +8470,7 @@
     "kind": "page"
   },
   {
-    "id": "629-status#breaking-changes",
+    "id": "631-status#breaking-changes",
     "title": "Project Status",
     "searchTitle": "Breaking Changes",
     "sectionTitle": "Breaking Changes",
@@ -8452,7 +8480,7 @@
     "kind": "section"
   },
   {
-    "id": "630-status#roadmap",
+    "id": "632-status#roadmap",
     "title": "Project Status",
     "searchTitle": "Roadmap",
     "sectionTitle": "Roadmap",
@@ -8462,7 +8490,7 @@
     "kind": "section"
   },
   {
-    "id": "631-status#2026",
+    "id": "633-status#2026",
     "title": "Project Status",
     "searchTitle": "2026",
     "sectionTitle": "2026",
@@ -8472,7 +8500,7 @@
     "kind": "section"
   },
   {
-    "id": "632-status#soon",
+    "id": "634-status#soon",
     "title": "Project Status",
     "searchTitle": "Soon",
     "sectionTitle": "Soon",
@@ -8504,7 +8532,7 @@
     "kind": "page"
   },
   {
-    "id": "633-sync#problem",
+    "id": "635-sync#problem",
     "title": "What is Sync?",
     "searchTitle": "Problem",
     "sectionTitle": "Problem",
@@ -8514,7 +8542,7 @@
     "kind": "section"
   },
   {
-    "id": "634-sync#solution",
+    "id": "636-sync#solution",
     "title": "What is Sync?",
     "searchTitle": "Solution",
     "sectionTitle": "Solution",
@@ -8524,7 +8552,7 @@
     "kind": "section"
   },
   {
-    "id": "635-sync#history-of-sync",
+    "id": "637-sync#history-of-sync",
     "title": "What is Sync?",
     "searchTitle": "History of Sync",
     "sectionTitle": "History of Sync",
@@ -8608,7 +8636,7 @@
     "kind": "page"
   },
   {
-    "id": "636-tutorial#setup",
+    "id": "638-tutorial#setup",
     "title": "Tutorial",
     "searchTitle": "Setup",
     "sectionTitle": "Setup",
@@ -8618,7 +8646,7 @@
     "kind": "section"
   },
   {
-    "id": "637-tutorial#create-a-project",
+    "id": "639-tutorial#create-a-project",
     "title": "Tutorial",
     "searchTitle": "Create a Project",
     "sectionTitle": "Create a Project",
@@ -8628,7 +8656,7 @@
     "kind": "section"
   },
   {
-    "id": "638-tutorial#set-up-your-database",
+    "id": "640-tutorial#set-up-your-database",
     "title": "Tutorial",
     "searchTitle": "Set Up Your Database",
     "sectionTitle": "Set Up Your Database",
@@ -8638,7 +8666,7 @@
     "kind": "section"
   },
   {
-    "id": "639-tutorial#install-and-run-zero-cache",
+    "id": "641-tutorial#install-and-run-zero-cache",
     "title": "Tutorial",
     "searchTitle": "Install and Run Zero-Cache",
     "sectionTitle": "Install and Run Zero-Cache",
@@ -8648,7 +8676,7 @@
     "kind": "section"
   },
   {
-    "id": "640-tutorial#integrate-zero",
+    "id": "642-tutorial#integrate-zero",
     "title": "Tutorial",
     "searchTitle": "Integrate Zero",
     "sectionTitle": "Integrate Zero",
@@ -8658,7 +8686,7 @@
     "kind": "section"
   },
   {
-    "id": "641-tutorial#set-up-your-zero-schema",
+    "id": "643-tutorial#set-up-your-zero-schema",
     "title": "Tutorial",
     "searchTitle": "Set Up Your Zero Schema",
     "sectionTitle": "Set Up Your Zero Schema",
@@ -8668,7 +8696,7 @@
     "kind": "section"
   },
   {
-    "id": "642-tutorial#set-up-the-zero-client",
+    "id": "644-tutorial#set-up-the-zero-client",
     "title": "Tutorial",
     "searchTitle": "Set Up the Zero Client",
     "sectionTitle": "Set Up the Zero Client",
@@ -8678,7 +8706,7 @@
     "kind": "section"
   },
   {
-    "id": "643-tutorial#sync-data",
+    "id": "645-tutorial#sync-data",
     "title": "Tutorial",
     "searchTitle": "Sync Data",
     "sectionTitle": "Sync Data",
@@ -8688,7 +8716,7 @@
     "kind": "section"
   },
   {
-    "id": "644-tutorial#define-query",
+    "id": "646-tutorial#define-query",
     "title": "Tutorial",
     "searchTitle": "Define Query",
     "sectionTitle": "Define Query",
@@ -8698,7 +8726,7 @@
     "kind": "section"
   },
   {
-    "id": "645-tutorial#add-query-endpoint",
+    "id": "647-tutorial#add-query-endpoint",
     "title": "Tutorial",
     "searchTitle": "Add Query Endpoint",
     "sectionTitle": "Add Query Endpoint",
@@ -8708,7 +8736,7 @@
     "kind": "section"
   },
   {
-    "id": "646-tutorial#invoke-query",
+    "id": "648-tutorial#invoke-query",
     "title": "Tutorial",
     "searchTitle": "Invoke Query",
     "sectionTitle": "Invoke Query",
@@ -8718,7 +8746,7 @@
     "kind": "section"
   },
   {
-    "id": "647-tutorial#mutate-data",
+    "id": "649-tutorial#mutate-data",
     "title": "Tutorial",
     "searchTitle": "Mutate Data",
     "sectionTitle": "Mutate Data",
@@ -8728,7 +8756,7 @@
     "kind": "section"
   },
   {
-    "id": "648-tutorial#define-mutators",
+    "id": "650-tutorial#define-mutators",
     "title": "Tutorial",
     "searchTitle": "Define Mutators",
     "sectionTitle": "Define Mutators",
@@ -8738,7 +8766,7 @@
     "kind": "section"
   },
   {
-    "id": "649-tutorial#add-mutate-endpoint",
+    "id": "651-tutorial#add-mutate-endpoint",
     "title": "Tutorial",
     "searchTitle": "Add Mutate Endpoint",
     "sectionTitle": "Add Mutate Endpoint",
@@ -8748,7 +8776,7 @@
     "kind": "section"
   },
   {
-    "id": "650-tutorial#invoke-mutators",
+    "id": "652-tutorial#invoke-mutators",
     "title": "Tutorial",
     "searchTitle": "Invoke Mutators",
     "sectionTitle": "Invoke Mutators",
@@ -8758,7 +8786,7 @@
     "kind": "section"
   },
   {
-    "id": "651-tutorial#next-steps",
+    "id": "653-tutorial#next-steps",
     "title": "Tutorial",
     "searchTitle": "Next Steps",
     "sectionTitle": "Next Steps",
@@ -8834,7 +8862,7 @@
     "kind": "page"
   },
   {
-    "id": "652-when-to-use#zero-might-be-a-good-fit",
+    "id": "654-when-to-use#zero-might-be-a-good-fit",
     "title": "When To Use Zero",
     "searchTitle": "Zero Might be a Good Fit",
     "sectionTitle": "Zero Might be a Good Fit",
@@ -8844,7 +8872,7 @@
     "kind": "section"
   },
   {
-    "id": "653-when-to-use#you-want-to-sync-only-a-small-subset-of-data-to-client",
+    "id": "655-when-to-use#you-want-to-sync-only-a-small-subset-of-data-to-client",
     "title": "When To Use Zero",
     "searchTitle": "You want to sync only a small subset of data to client",
     "sectionTitle": "You want to sync only a small subset of data to client",
@@ -8854,7 +8882,7 @@
     "kind": "section"
   },
   {
-    "id": "654-when-to-use#you-need-fine-grained-read-or-write-permissions",
+    "id": "656-when-to-use#you-need-fine-grained-read-or-write-permissions",
     "title": "When To Use Zero",
     "searchTitle": "You need fine-grained read or write permissions",
     "sectionTitle": "You need fine-grained read or write permissions",
@@ -8864,7 +8892,7 @@
     "kind": "section"
   },
   {
-    "id": "655-when-to-use#you-are-building-a-traditional-client-server-web-app",
+    "id": "657-when-to-use#you-are-building-a-traditional-client-server-web-app",
     "title": "When To Use Zero",
     "searchTitle": "You are building a traditional client-server web app",
     "sectionTitle": "You are building a traditional client-server web app",
@@ -8874,7 +8902,7 @@
     "kind": "section"
   },
   {
-    "id": "656-when-to-use#you-use-postgresql",
+    "id": "658-when-to-use#you-use-postgresql",
     "title": "When To Use Zero",
     "searchTitle": "You use PostgreSQL",
     "sectionTitle": "You use PostgreSQL",
@@ -8884,7 +8912,7 @@
     "kind": "section"
   },
   {
-    "id": "657-when-to-use#your-app-is-broadly-like-linear",
+    "id": "659-when-to-use#your-app-is-broadly-like-linear",
     "title": "When To Use Zero",
     "searchTitle": "Your app is broadly \"like Linear\"",
     "sectionTitle": "Your app is broadly \"like Linear\"",
@@ -8894,7 +8922,7 @@
     "kind": "section"
   },
   {
-    "id": "658-when-to-use#interaction-performance-is-very-important-to-you",
+    "id": "660-when-to-use#interaction-performance-is-very-important-to-you",
     "title": "When To Use Zero",
     "searchTitle": "Interaction performance is very important to you",
     "sectionTitle": "Interaction performance is very important to you",
@@ -8904,7 +8932,7 @@
     "kind": "section"
   },
   {
-    "id": "659-when-to-use#zero-might-not-be-a-good-fit",
+    "id": "661-when-to-use#zero-might-not-be-a-good-fit",
     "title": "When To Use Zero",
     "searchTitle": "Zero Might Not be a Good Fit",
     "sectionTitle": "Zero Might Not be a Good Fit",
@@ -8914,7 +8942,7 @@
     "kind": "section"
   },
   {
-    "id": "660-when-to-use#you-need-the-privacy-or-data-ownership-benefits-of-local-first",
+    "id": "662-when-to-use#you-need-the-privacy-or-data-ownership-benefits-of-local-first",
     "title": "When To Use Zero",
     "searchTitle": "You need the privacy or data ownership benefits of local-first",
     "sectionTitle": "You need the privacy or data ownership benefits of local-first",
@@ -8924,7 +8952,7 @@
     "kind": "section"
   },
   {
-    "id": "661-when-to-use#you-need-to-support-offline-writes-or-long-periods-offline",
+    "id": "663-when-to-use#you-need-to-support-offline-writes-or-long-periods-offline",
     "title": "When To Use Zero",
     "searchTitle": "You need to support offline writes or long periods offline",
     "sectionTitle": "You need to support offline writes or long periods offline",
@@ -8934,7 +8962,7 @@
     "kind": "section"
   },
   {
-    "id": "662-when-to-use#you-are-building-a-native-mobile-app",
+    "id": "664-when-to-use#you-are-building-a-native-mobile-app",
     "title": "When To Use Zero",
     "searchTitle": "You are building a native mobile app",
     "sectionTitle": "You are building a native mobile app",
@@ -8944,7 +8972,7 @@
     "kind": "section"
   },
   {
-    "id": "663-when-to-use#the-total-backend-dataset-is--100gb",
+    "id": "665-when-to-use#the-total-backend-dataset-is--100gb",
     "title": "When To Use Zero",
     "searchTitle": "The total backend dataset is > ~100GB",
     "sectionTitle": "The total backend dataset is > ~100GB",
@@ -8954,7 +8982,7 @@
     "kind": "section"
   },
   {
-    "id": "664-when-to-use#zero-might-not-be-a-good-fit-yet",
+    "id": "666-when-to-use#zero-might-not-be-a-good-fit-yet",
     "title": "When To Use Zero",
     "searchTitle": "Zero Might Not be a Good Fit Yet",
     "sectionTitle": "Zero Might Not be a Good Fit Yet",
@@ -8964,7 +8992,7 @@
     "kind": "section"
   },
   {
-    "id": "665-when-to-use#alternatives",
+    "id": "667-when-to-use#alternatives",
     "title": "When To Use Zero",
     "searchTitle": "Alternatives",
     "sectionTitle": "Alternatives",
@@ -9452,7 +9480,7 @@
     "kind": "page"
   },
   {
-    "id": "666-zero-cache-config#required-flags",
+    "id": "668-zero-cache-config#required-flags",
     "title": "zero-cache Config",
     "searchTitle": "Required Flags",
     "sectionTitle": "Required Flags",
@@ -9462,7 +9490,7 @@
     "kind": "section"
   },
   {
-    "id": "667-zero-cache-config#upstream-db",
+    "id": "669-zero-cache-config#upstream-db",
     "title": "zero-cache Config",
     "searchTitle": "Upstream DB",
     "sectionTitle": "Upstream DB",
@@ -9472,7 +9500,7 @@
     "kind": "section"
   },
   {
-    "id": "668-zero-cache-config#admin-password",
+    "id": "670-zero-cache-config#admin-password",
     "title": "zero-cache Config",
     "searchTitle": "Admin Password",
     "sectionTitle": "Admin Password",
@@ -9482,7 +9510,7 @@
     "kind": "section"
   },
   {
-    "id": "669-zero-cache-config#optional-flags",
+    "id": "671-zero-cache-config#optional-flags",
     "title": "zero-cache Config",
     "searchTitle": "Optional Flags",
     "sectionTitle": "Optional Flags",
@@ -9492,7 +9520,7 @@
     "kind": "section"
   },
   {
-    "id": "670-zero-cache-config#affinity-cookie-name",
+    "id": "672-zero-cache-config#affinity-cookie-name",
     "title": "zero-cache Config",
     "searchTitle": "Affinity Cookie Name",
     "sectionTitle": "Affinity Cookie Name",
@@ -9502,7 +9530,7 @@
     "kind": "section"
   },
   {
-    "id": "671-zero-cache-config#affinity-cookie-path",
+    "id": "673-zero-cache-config#affinity-cookie-path",
     "title": "zero-cache Config",
     "searchTitle": "Affinity Cookie Path",
     "sectionTitle": "Affinity Cookie Path",
@@ -9512,7 +9540,7 @@
     "kind": "section"
   },
   {
-    "id": "672-zero-cache-config#affinity-cookie-domain",
+    "id": "674-zero-cache-config#affinity-cookie-domain",
     "title": "zero-cache Config",
     "searchTitle": "Affinity Cookie Domain",
     "sectionTitle": "Affinity Cookie Domain",
@@ -9522,7 +9550,7 @@
     "kind": "section"
   },
   {
-    "id": "673-zero-cache-config#allow-legacy-queries",
+    "id": "675-zero-cache-config#allow-legacy-queries",
     "title": "zero-cache Config",
     "searchTitle": "Allow Legacy Queries",
     "sectionTitle": "Allow Legacy Queries",
@@ -9532,7 +9560,7 @@
     "kind": "section"
   },
   {
-    "id": "674-zero-cache-config#app-id",
+    "id": "676-zero-cache-config#app-id",
     "title": "zero-cache Config",
     "searchTitle": "App ID",
     "sectionTitle": "App ID",
@@ -9542,7 +9570,7 @@
     "kind": "section"
   },
   {
-    "id": "675-zero-cache-config#app-publications",
+    "id": "677-zero-cache-config#app-publications",
     "title": "zero-cache Config",
     "searchTitle": "App Publications",
     "sectionTitle": "App Publications",
@@ -9552,7 +9580,7 @@
     "kind": "section"
   },
   {
-    "id": "676-zero-cache-config#auth-require-server-user-id",
+    "id": "678-zero-cache-config#auth-require-server-user-id",
     "title": "zero-cache Config",
     "searchTitle": "Auth Require Server User ID",
     "sectionTitle": "Auth Require Server User ID",
@@ -9562,7 +9590,7 @@
     "kind": "section"
   },
   {
-    "id": "677-zero-cache-config#auth-revalidate-interval-seconds",
+    "id": "679-zero-cache-config#auth-revalidate-interval-seconds",
     "title": "zero-cache Config",
     "searchTitle": "Auth Revalidate Interval Seconds",
     "sectionTitle": "Auth Revalidate Interval Seconds",
@@ -9572,7 +9600,7 @@
     "kind": "section"
   },
   {
-    "id": "678-zero-cache-config#auth-retransform-interval-seconds",
+    "id": "680-zero-cache-config#auth-retransform-interval-seconds",
     "title": "zero-cache Config",
     "searchTitle": "Auth Retransform Interval Seconds",
     "sectionTitle": "Auth Retransform Interval Seconds",
@@ -9582,7 +9610,7 @@
     "kind": "section"
   },
   {
-    "id": "679-zero-cache-config#auto-reset",
+    "id": "681-zero-cache-config#auto-reset",
     "title": "zero-cache Config",
     "searchTitle": "Auto Reset",
     "sectionTitle": "Auto Reset",
@@ -9592,7 +9620,7 @@
     "kind": "section"
   },
   {
-    "id": "680-zero-cache-config#change-streamer-back-pressure-limit-heap-proportion",
+    "id": "682-zero-cache-config#change-streamer-back-pressure-limit-heap-proportion",
     "title": "zero-cache Config",
     "searchTitle": "Change Streamer Back Pressure Limit Heap Proportion",
     "sectionTitle": "Change Streamer Back Pressure Limit Heap Proportion",
@@ -9602,7 +9630,7 @@
     "kind": "section"
   },
   {
-    "id": "681-zero-cache-config#change-streamer-flow-control-consensus-timeout-proportion",
+    "id": "683-zero-cache-config#change-streamer-flow-control-consensus-timeout-proportion",
     "title": "zero-cache Config",
     "searchTitle": "Change Streamer Flow Control Consensus Timeout Proportion",
     "sectionTitle": "Change Streamer Flow Control Consensus Timeout Proportion",
@@ -9612,7 +9640,7 @@
     "kind": "section"
   },
   {
-    "id": "682-zero-cache-config#change-streamer-flow-control-slow-subscriber-grace-period-seconds",
+    "id": "684-zero-cache-config#change-streamer-flow-control-slow-subscriber-grace-period-seconds",
     "title": "zero-cache Config",
     "searchTitle": "Change Streamer Flow Control Slow Subscriber Grace Period Seconds",
     "sectionTitle": "Change Streamer Flow Control Slow Subscriber Grace Period Seconds",
@@ -9622,7 +9650,7 @@
     "kind": "section"
   },
   {
-    "id": "683-zero-cache-config#change-streamer-port",
+    "id": "685-zero-cache-config#change-streamer-port",
     "title": "zero-cache Config",
     "searchTitle": "Change Streamer Port",
     "sectionTitle": "Change Streamer Port",
@@ -9632,7 +9660,7 @@
     "kind": "section"
   },
   {
-    "id": "684-zero-cache-config#change-streamer-secret",
+    "id": "686-zero-cache-config#change-streamer-secret",
     "title": "zero-cache Config",
     "searchTitle": "Change Streamer Secret",
     "sectionTitle": "Change Streamer Secret",
@@ -9642,7 +9670,7 @@
     "kind": "section"
   },
   {
-    "id": "685-zero-cache-config#change-streamer-startup-delay-ms",
+    "id": "687-zero-cache-config#change-streamer-startup-delay-ms",
     "title": "zero-cache Config",
     "searchTitle": "Change Streamer Startup Delay (ms)",
     "sectionTitle": "Change Streamer Startup Delay (ms)",
@@ -9652,7 +9680,7 @@
     "kind": "section"
   },
   {
-    "id": "686-zero-cache-config#change-streamer-uri",
+    "id": "688-zero-cache-config#change-streamer-uri",
     "title": "zero-cache Config",
     "searchTitle": "Change Streamer URI",
     "sectionTitle": "Change Streamer URI",
@@ -9662,7 +9690,7 @@
     "kind": "section"
   },
   {
-    "id": "687-zero-cache-config#change-tls-ca",
+    "id": "689-zero-cache-config#change-tls-ca",
     "title": "zero-cache Config",
     "searchTitle": "Change TLS CA",
     "sectionTitle": "Change TLS CA",
@@ -9672,7 +9700,7 @@
     "kind": "section"
   },
   {
-    "id": "688-zero-cache-config#change-tls-servername",
+    "id": "690-zero-cache-config#change-tls-servername",
     "title": "zero-cache Config",
     "searchTitle": "Change TLS Servername",
     "sectionTitle": "Change TLS Servername",
@@ -9682,7 +9710,7 @@
     "kind": "section"
   },
   {
-    "id": "689-zero-cache-config#cvr-db",
+    "id": "691-zero-cache-config#cvr-db",
     "title": "zero-cache Config",
     "searchTitle": "CVR DB",
     "sectionTitle": "CVR DB",
@@ -9692,7 +9720,7 @@
     "kind": "section"
   },
   {
-    "id": "690-zero-cache-config#cvr-garbage-collection-inactivity-threshold-hours",
+    "id": "692-zero-cache-config#cvr-garbage-collection-inactivity-threshold-hours",
     "title": "zero-cache Config",
     "searchTitle": "CVR Garbage Collection Inactivity Threshold Hours",
     "sectionTitle": "CVR Garbage Collection Inactivity Threshold Hours",
@@ -9702,7 +9730,7 @@
     "kind": "section"
   },
   {
-    "id": "691-zero-cache-config#cvr-garbage-collection-initial-batch-size",
+    "id": "693-zero-cache-config#cvr-garbage-collection-initial-batch-size",
     "title": "zero-cache Config",
     "searchTitle": "CVR Garbage Collection Initial Batch Size",
     "sectionTitle": "CVR Garbage Collection Initial Batch Size",
@@ -9712,7 +9740,7 @@
     "kind": "section"
   },
   {
-    "id": "692-zero-cache-config#cvr-garbage-collection-initial-interval-seconds",
+    "id": "694-zero-cache-config#cvr-garbage-collection-initial-interval-seconds",
     "title": "zero-cache Config",
     "searchTitle": "CVR Garbage Collection Initial Interval Seconds",
     "sectionTitle": "CVR Garbage Collection Initial Interval Seconds",
@@ -9722,7 +9750,7 @@
     "kind": "section"
   },
   {
-    "id": "693-zero-cache-config#cvr-max-connections",
+    "id": "695-zero-cache-config#cvr-max-connections",
     "title": "zero-cache Config",
     "searchTitle": "CVR Max Connections",
     "sectionTitle": "CVR Max Connections",
@@ -9732,7 +9760,7 @@
     "kind": "section"
   },
   {
-    "id": "694-zero-cache-config#cvr-tls-ca",
+    "id": "696-zero-cache-config#cvr-tls-ca",
     "title": "zero-cache Config",
     "searchTitle": "CVR TLS CA",
     "sectionTitle": "CVR TLS CA",
@@ -9742,7 +9770,7 @@
     "kind": "section"
   },
   {
-    "id": "695-zero-cache-config#cvr-tls-servername",
+    "id": "697-zero-cache-config#cvr-tls-servername",
     "title": "zero-cache Config",
     "searchTitle": "CVR TLS Servername",
     "sectionTitle": "CVR TLS Servername",
@@ -9752,7 +9780,7 @@
     "kind": "section"
   },
   {
-    "id": "696-zero-cache-config#db-tls-verify",
+    "id": "698-zero-cache-config#db-tls-verify",
     "title": "zero-cache Config",
     "searchTitle": "DB TLS Verify",
     "sectionTitle": "DB TLS Verify",
@@ -9762,7 +9790,7 @@
     "kind": "section"
   },
   {
-    "id": "697-zero-cache-config#enable-heapz",
+    "id": "699-zero-cache-config#enable-heapz",
     "title": "zero-cache Config",
     "searchTitle": "Enable Heapz",
     "sectionTitle": "Enable Heapz",
@@ -9772,7 +9800,7 @@
     "kind": "section"
   },
   {
-    "id": "698-zero-cache-config#enable-query-planner",
+    "id": "700-zero-cache-config#enable-query-planner",
     "title": "zero-cache Config",
     "searchTitle": "Enable Query Planner",
     "sectionTitle": "Enable Query Planner",
@@ -9782,7 +9810,7 @@
     "kind": "section"
   },
   {
-    "id": "699-zero-cache-config#enable-crud-mutations",
+    "id": "701-zero-cache-config#enable-crud-mutations",
     "title": "zero-cache Config",
     "searchTitle": "Enable CRUD Mutations",
     "sectionTitle": "Enable CRUD Mutations",
@@ -9792,7 +9820,7 @@
     "kind": "section"
   },
   {
-    "id": "700-zero-cache-config#enable-telemetry",
+    "id": "702-zero-cache-config#enable-telemetry",
     "title": "zero-cache Config",
     "searchTitle": "Enable Telemetry",
     "sectionTitle": "Enable Telemetry",
@@ -9802,7 +9830,7 @@
     "kind": "section"
   },
   {
-    "id": "701-zero-cache-config#initial-sync-table-copy-workers",
+    "id": "703-zero-cache-config#initial-sync-table-copy-workers",
     "title": "zero-cache Config",
     "searchTitle": "Initial Sync Table Copy Workers",
     "sectionTitle": "Initial Sync Table Copy Workers",
@@ -9812,7 +9840,7 @@
     "kind": "section"
   },
   {
-    "id": "702-zero-cache-config#lazy-startup",
+    "id": "704-zero-cache-config#lazy-startup",
     "title": "zero-cache Config",
     "searchTitle": "Lazy Startup",
     "sectionTitle": "Lazy Startup",
@@ -9822,7 +9850,7 @@
     "kind": "section"
   },
   {
-    "id": "703-zero-cache-config#litestream-backup-url",
+    "id": "705-zero-cache-config#litestream-backup-url",
     "title": "zero-cache Config",
     "searchTitle": "Litestream Backup URL",
     "sectionTitle": "Litestream Backup URL",
@@ -9832,7 +9860,7 @@
     "kind": "section"
   },
   {
-    "id": "704-zero-cache-config#litestream-endpoint",
+    "id": "706-zero-cache-config#litestream-endpoint",
     "title": "zero-cache Config",
     "searchTitle": "Litestream Endpoint",
     "sectionTitle": "Litestream Endpoint",
@@ -9842,7 +9870,7 @@
     "kind": "section"
   },
   {
-    "id": "705-zero-cache-config#litestream-checkpoint-threshold-mb",
+    "id": "707-zero-cache-config#litestream-checkpoint-threshold-mb",
     "title": "zero-cache Config",
     "searchTitle": "Litestream Checkpoint Threshold MB",
     "sectionTitle": "Litestream Checkpoint Threshold MB",
@@ -9852,7 +9880,7 @@
     "kind": "section"
   },
   {
-    "id": "706-zero-cache-config#litestream-config-path-v5",
+    "id": "708-zero-cache-config#litestream-config-path-v5",
     "title": "zero-cache Config",
     "searchTitle": "Litestream Config Path V5",
     "sectionTitle": "Litestream Config Path V5",
@@ -9862,7 +9890,7 @@
     "kind": "section"
   },
   {
-    "id": "707-zero-cache-config#litestream-v5-executable",
+    "id": "709-zero-cache-config#litestream-v5-executable",
     "title": "zero-cache Config",
     "searchTitle": "Litestream V5 Executable",
     "sectionTitle": "Litestream V5 Executable",
@@ -9872,7 +9900,7 @@
     "kind": "section"
   },
   {
-    "id": "708-zero-cache-config#litestream-incremental-backup-interval-seconds",
+    "id": "710-zero-cache-config#litestream-incremental-backup-interval-seconds",
     "title": "zero-cache Config",
     "searchTitle": "Litestream Incremental Backup Interval Seconds",
     "sectionTitle": "Litestream Incremental Backup Interval Seconds",
@@ -9882,7 +9910,7 @@
     "kind": "section"
   },
   {
-    "id": "709-zero-cache-config#litestream-multipart-concurrency",
+    "id": "711-zero-cache-config#litestream-multipart-concurrency",
     "title": "zero-cache Config",
     "searchTitle": "Litestream Multipart Concurrency",
     "sectionTitle": "Litestream Multipart Concurrency",
@@ -9892,7 +9920,7 @@
     "kind": "section"
   },
   {
-    "id": "710-zero-cache-config#litestream-multipart-size",
+    "id": "712-zero-cache-config#litestream-multipart-size",
     "title": "zero-cache Config",
     "searchTitle": "Litestream Multipart Size",
     "sectionTitle": "Litestream Multipart Size",
@@ -9902,7 +9930,7 @@
     "kind": "section"
   },
   {
-    "id": "711-zero-cache-config#litestream-log-level",
+    "id": "713-zero-cache-config#litestream-log-level",
     "title": "zero-cache Config",
     "searchTitle": "Litestream Log Level",
     "sectionTitle": "Litestream Log Level",
@@ -9912,7 +9940,7 @@
     "kind": "section"
   },
   {
-    "id": "712-zero-cache-config#litestream-port",
+    "id": "714-zero-cache-config#litestream-port",
     "title": "zero-cache Config",
     "searchTitle": "Litestream Port",
     "sectionTitle": "Litestream Port",
@@ -9922,7 +9950,7 @@
     "kind": "section"
   },
   {
-    "id": "713-zero-cache-config#litestream-region",
+    "id": "715-zero-cache-config#litestream-region",
     "title": "zero-cache Config",
     "searchTitle": "Litestream Region",
     "sectionTitle": "Litestream Region",
@@ -9932,7 +9960,7 @@
     "kind": "section"
   },
   {
-    "id": "714-zero-cache-config#litestream-restore-parallelism",
+    "id": "716-zero-cache-config#litestream-restore-parallelism",
     "title": "zero-cache Config",
     "searchTitle": "Litestream Restore Parallelism",
     "sectionTitle": "Litestream Restore Parallelism",
@@ -9942,7 +9970,7 @@
     "kind": "section"
   },
   {
-    "id": "715-zero-cache-config#litestream-snapshot-backup-interval-hours",
+    "id": "717-zero-cache-config#litestream-snapshot-backup-interval-hours",
     "title": "zero-cache Config",
     "searchTitle": "Litestream Snapshot Backup Interval Hours",
     "sectionTitle": "Litestream Snapshot Backup Interval Hours",
@@ -9952,7 +9980,7 @@
     "kind": "section"
   },
   {
-    "id": "716-zero-cache-config#log-format",
+    "id": "718-zero-cache-config#log-format",
     "title": "zero-cache Config",
     "searchTitle": "Log Format",
     "sectionTitle": "Log Format",
@@ -9962,7 +9990,7 @@
     "kind": "section"
   },
   {
-    "id": "717-zero-cache-config#log-ivm-sampling",
+    "id": "719-zero-cache-config#log-ivm-sampling",
     "title": "zero-cache Config",
     "searchTitle": "Log IVM Sampling",
     "sectionTitle": "Log IVM Sampling",
@@ -9972,7 +10000,7 @@
     "kind": "section"
   },
   {
-    "id": "718-zero-cache-config#log-level",
+    "id": "720-zero-cache-config#log-level",
     "title": "zero-cache Config",
     "searchTitle": "Log Level",
     "sectionTitle": "Log Level",
@@ -9982,7 +10010,7 @@
     "kind": "section"
   },
   {
-    "id": "719-zero-cache-config#log-slow-hydrate-threshold",
+    "id": "721-zero-cache-config#log-slow-hydrate-threshold",
     "title": "zero-cache Config",
     "searchTitle": "Log Slow Hydrate Threshold",
     "sectionTitle": "Log Slow Hydrate Threshold",
@@ -9992,7 +10020,7 @@
     "kind": "section"
   },
   {
-    "id": "720-zero-cache-config#log-slow-row-threshold",
+    "id": "722-zero-cache-config#log-slow-row-threshold",
     "title": "zero-cache Config",
     "searchTitle": "Log Slow Row Threshold",
     "sectionTitle": "Log Slow Row Threshold",
@@ -10002,7 +10030,7 @@
     "kind": "section"
   },
   {
-    "id": "721-zero-cache-config#mutate-api-key",
+    "id": "723-zero-cache-config#mutate-api-key",
     "title": "zero-cache Config",
     "searchTitle": "Mutate API Key",
     "sectionTitle": "Mutate API Key",
@@ -10012,7 +10040,7 @@
     "kind": "section"
   },
   {
-    "id": "722-zero-cache-config#mutate-allowed-client-headers",
+    "id": "724-zero-cache-config#mutate-allowed-client-headers",
     "title": "zero-cache Config",
     "searchTitle": "Mutate Allowed Client Headers",
     "sectionTitle": "Mutate Allowed Client Headers",
@@ -10022,7 +10050,7 @@
     "kind": "section"
   },
   {
-    "id": "723-zero-cache-config#mutate-allowed-request-headers",
+    "id": "725-zero-cache-config#mutate-allowed-request-headers",
     "title": "zero-cache Config",
     "searchTitle": "Mutate Allowed Request Headers",
     "sectionTitle": "Mutate Allowed Request Headers",
@@ -10032,7 +10060,7 @@
     "kind": "section"
   },
   {
-    "id": "724-zero-cache-config#mutate-forward-cookies",
+    "id": "726-zero-cache-config#mutate-forward-cookies",
     "title": "zero-cache Config",
     "searchTitle": "Mutate Forward Cookies",
     "sectionTitle": "Mutate Forward Cookies",
@@ -10042,7 +10070,7 @@
     "kind": "section"
   },
   {
-    "id": "725-zero-cache-config#mutate-url",
+    "id": "727-zero-cache-config#mutate-url",
     "title": "zero-cache Config",
     "searchTitle": "Mutate URL",
     "sectionTitle": "Mutate URL",
@@ -10052,7 +10080,7 @@
     "kind": "section"
   },
   {
-    "id": "726-zero-cache-config#number-of-sync-workers",
+    "id": "728-zero-cache-config#number-of-sync-workers",
     "title": "zero-cache Config",
     "searchTitle": "Number of Sync Workers",
     "sectionTitle": "Number of Sync Workers",
@@ -10062,7 +10090,7 @@
     "kind": "section"
   },
   {
-    "id": "727-zero-cache-config#operator-password",
+    "id": "729-zero-cache-config#operator-password",
     "title": "zero-cache Config",
     "searchTitle": "Operator Password",
     "sectionTitle": "Operator Password",
@@ -10072,7 +10100,7 @@
     "kind": "section"
   },
   {
-    "id": "728-zero-cache-config#per-user-mutation-limit-max",
+    "id": "730-zero-cache-config#per-user-mutation-limit-max",
     "title": "zero-cache Config",
     "searchTitle": "Per User Mutation Limit Max",
     "sectionTitle": "Per User Mutation Limit Max",
@@ -10082,7 +10110,7 @@
     "kind": "section"
   },
   {
-    "id": "729-zero-cache-config#per-user-mutation-limit-window-ms",
+    "id": "731-zero-cache-config#per-user-mutation-limit-window-ms",
     "title": "zero-cache Config",
     "searchTitle": "Per User Mutation Limit Window (ms)",
     "sectionTitle": "Per User Mutation Limit Window (ms)",
@@ -10092,7 +10120,7 @@
     "kind": "section"
   },
   {
-    "id": "730-zero-cache-config#pg-replication-slot-failover",
+    "id": "732-zero-cache-config#pg-replication-slot-failover",
     "title": "zero-cache Config",
     "searchTitle": "PG Replication Slot Failover",
     "sectionTitle": "PG Replication Slot Failover",
@@ -10102,7 +10130,7 @@
     "kind": "section"
   },
   {
-    "id": "731-zero-cache-config#port",
+    "id": "733-zero-cache-config#port",
     "title": "zero-cache Config",
     "searchTitle": "Port",
     "sectionTitle": "Port",
@@ -10112,7 +10140,7 @@
     "kind": "section"
   },
   {
-    "id": "732-zero-cache-config#pre-drain-delay-ms",
+    "id": "734-zero-cache-config#pre-drain-delay-ms",
     "title": "zero-cache Config",
     "searchTitle": "Pre-Drain Delay (ms)",
     "sectionTitle": "Pre-Drain Delay (ms)",
@@ -10122,7 +10150,7 @@
     "kind": "section"
   },
   {
-    "id": "733-zero-cache-config#query-api-key",
+    "id": "735-zero-cache-config#query-api-key",
     "title": "zero-cache Config",
     "searchTitle": "Query API Key",
     "sectionTitle": "Query API Key",
@@ -10132,7 +10160,7 @@
     "kind": "section"
   },
   {
-    "id": "734-zero-cache-config#query-allowed-client-headers",
+    "id": "736-zero-cache-config#query-allowed-client-headers",
     "title": "zero-cache Config",
     "searchTitle": "Query Allowed Client Headers",
     "sectionTitle": "Query Allowed Client Headers",
@@ -10142,7 +10170,7 @@
     "kind": "section"
   },
   {
-    "id": "735-zero-cache-config#query-allowed-request-headers",
+    "id": "737-zero-cache-config#query-allowed-request-headers",
     "title": "zero-cache Config",
     "searchTitle": "Query Allowed Request Headers",
     "sectionTitle": "Query Allowed Request Headers",
@@ -10152,7 +10180,7 @@
     "kind": "section"
   },
   {
-    "id": "736-zero-cache-config#query-forward-cookies",
+    "id": "738-zero-cache-config#query-forward-cookies",
     "title": "zero-cache Config",
     "searchTitle": "Query Forward Cookies",
     "sectionTitle": "Query Forward Cookies",
@@ -10162,7 +10190,7 @@
     "kind": "section"
   },
   {
-    "id": "737-zero-cache-config#query-hydration-stats",
+    "id": "739-zero-cache-config#query-hydration-stats",
     "title": "zero-cache Config",
     "searchTitle": "Query Hydration Stats",
     "sectionTitle": "Query Hydration Stats",
@@ -10172,7 +10200,7 @@
     "kind": "section"
   },
   {
-    "id": "738-zero-cache-config#query-url",
+    "id": "740-zero-cache-config#query-url",
     "title": "zero-cache Config",
     "searchTitle": "Query URL",
     "sectionTitle": "Query URL",
@@ -10182,7 +10210,7 @@
     "kind": "section"
   },
   {
-    "id": "739-zero-cache-config#replica-file",
+    "id": "741-zero-cache-config#replica-file",
     "title": "zero-cache Config",
     "searchTitle": "Replica File",
     "sectionTitle": "Replica File",
@@ -10192,7 +10220,7 @@
     "kind": "section"
   },
   {
-    "id": "740-zero-cache-config#replica-vacuum-interval-hours",
+    "id": "742-zero-cache-config#replica-vacuum-interval-hours",
     "title": "zero-cache Config",
     "searchTitle": "Replica Vacuum Interval Hours",
     "sectionTitle": "Replica Vacuum Interval Hours",
@@ -10202,7 +10230,7 @@
     "kind": "section"
   },
   {
-    "id": "741-zero-cache-config#replication-lag-initial-readiness-threshold-ms",
+    "id": "743-zero-cache-config#replication-lag-initial-readiness-threshold-ms",
     "title": "zero-cache Config",
     "searchTitle": "Replication Lag Initial Readiness Threshold (ms)",
     "sectionTitle": "Replication Lag Initial Readiness Threshold (ms)",
@@ -10212,7 +10240,7 @@
     "kind": "section"
   },
   {
-    "id": "742-zero-cache-config#replication-lag-max-readiness-delay-ms",
+    "id": "744-zero-cache-config#replication-lag-max-readiness-delay-ms",
     "title": "zero-cache Config",
     "searchTitle": "Replication Lag Max Readiness Delay (ms)",
     "sectionTitle": "Replication Lag Max Readiness Delay (ms)",
@@ -10222,7 +10250,7 @@
     "kind": "section"
   },
   {
-    "id": "743-zero-cache-config#replication-lag-report-interval-ms",
+    "id": "745-zero-cache-config#replication-lag-report-interval-ms",
     "title": "zero-cache Config",
     "searchTitle": "Replication Lag Report Interval (ms)",
     "sectionTitle": "Replication Lag Report Interval (ms)",
@@ -10232,7 +10260,7 @@
     "kind": "section"
   },
   {
-    "id": "744-zero-cache-config#server-version",
+    "id": "746-zero-cache-config#server-version",
     "title": "zero-cache Config",
     "searchTitle": "Server Version",
     "sectionTitle": "Server Version",
@@ -10242,7 +10270,7 @@
     "kind": "section"
   },
   {
-    "id": "745-zero-cache-config#shadow-sync-enabled",
+    "id": "747-zero-cache-config#shadow-sync-enabled",
     "title": "zero-cache Config",
     "searchTitle": "Shadow Sync Enabled",
     "sectionTitle": "Shadow Sync Enabled",
@@ -10252,7 +10280,7 @@
     "kind": "section"
   },
   {
-    "id": "746-zero-cache-config#shadow-sync-interval-hours",
+    "id": "748-zero-cache-config#shadow-sync-interval-hours",
     "title": "zero-cache Config",
     "searchTitle": "Shadow Sync Interval Hours",
     "sectionTitle": "Shadow Sync Interval Hours",
@@ -10262,7 +10290,7 @@
     "kind": "section"
   },
   {
-    "id": "747-zero-cache-config#shadow-sync-sample-rate",
+    "id": "749-zero-cache-config#shadow-sync-sample-rate",
     "title": "zero-cache Config",
     "searchTitle": "Shadow Sync Sample Rate",
     "sectionTitle": "Shadow Sync Sample Rate",
@@ -10272,7 +10300,7 @@
     "kind": "section"
   },
   {
-    "id": "748-zero-cache-config#shadow-sync-max-rows-per-table",
+    "id": "750-zero-cache-config#shadow-sync-max-rows-per-table",
     "title": "zero-cache Config",
     "searchTitle": "Shadow Sync Max Rows Per Table",
     "sectionTitle": "Shadow Sync Max Rows Per Table",
@@ -10282,7 +10310,7 @@
     "kind": "section"
   },
   {
-    "id": "749-zero-cache-config#storage-db-temp-dir",
+    "id": "751-zero-cache-config#storage-db-temp-dir",
     "title": "zero-cache Config",
     "searchTitle": "Storage DB Temp Dir",
     "sectionTitle": "Storage DB Temp Dir",
@@ -10292,7 +10320,7 @@
     "kind": "section"
   },
   {
-    "id": "750-zero-cache-config#task-id",
+    "id": "752-zero-cache-config#task-id",
     "title": "zero-cache Config",
     "searchTitle": "Task ID",
     "sectionTitle": "Task ID",
@@ -10302,7 +10330,7 @@
     "kind": "section"
   },
   {
-    "id": "751-zero-cache-config#upstream-max-connections",
+    "id": "753-zero-cache-config#upstream-max-connections",
     "title": "zero-cache Config",
     "searchTitle": "Upstream Max Connections",
     "sectionTitle": "Upstream Max Connections",
@@ -10312,7 +10340,7 @@
     "kind": "section"
   },
   {
-    "id": "752-zero-cache-config#upstream-pg-high-availability-replication",
+    "id": "754-zero-cache-config#upstream-pg-high-availability-replication",
     "title": "zero-cache Config",
     "searchTitle": "Upstream PG High Availability Replication",
     "sectionTitle": "Upstream PG High Availability Replication",
@@ -10322,7 +10350,7 @@
     "kind": "section"
   },
   {
-    "id": "753-zero-cache-config#upstream-pg-replication-slot-failover",
+    "id": "755-zero-cache-config#upstream-pg-replication-slot-failover",
     "title": "zero-cache Config",
     "searchTitle": "Upstream PG Replication Slot Failover",
     "sectionTitle": "Upstream PG Replication Slot Failover",
@@ -10332,7 +10360,7 @@
     "kind": "section"
   },
   {
-    "id": "754-zero-cache-config#upstream-pg-replication-slot-per-replica",
+    "id": "756-zero-cache-config#upstream-pg-replication-slot-per-replica",
     "title": "zero-cache Config",
     "searchTitle": "Upstream PG Replication Slot Per Replica",
     "sectionTitle": "Upstream PG Replication Slot Per Replica",
@@ -10342,7 +10370,7 @@
     "kind": "section"
   },
   {
-    "id": "755-zero-cache-config#upstream-pg-stream-inbound-timeout",
+    "id": "757-zero-cache-config#upstream-pg-stream-inbound-timeout",
     "title": "zero-cache Config",
     "searchTitle": "Upstream PG Stream Inbound Timeout",
     "sectionTitle": "Upstream PG Stream Inbound Timeout",
@@ -10352,7 +10380,7 @@
     "kind": "section"
   },
   {
-    "id": "756-zero-cache-config#upstream-tls-ca",
+    "id": "758-zero-cache-config#upstream-tls-ca",
     "title": "zero-cache Config",
     "searchTitle": "Upstream TLS CA",
     "sectionTitle": "Upstream TLS CA",
@@ -10362,7 +10390,7 @@
     "kind": "section"
   },
   {
-    "id": "757-zero-cache-config#upstream-tls-servername",
+    "id": "759-zero-cache-config#upstream-tls-servername",
     "title": "zero-cache Config",
     "searchTitle": "Upstream TLS Servername",
     "sectionTitle": "Upstream TLS Servername",
@@ -10372,7 +10400,7 @@
     "kind": "section"
   },
   {
-    "id": "758-zero-cache-config#view-syncer-hydration-budget-ms",
+    "id": "760-zero-cache-config#view-syncer-hydration-budget-ms",
     "title": "zero-cache Config",
     "searchTitle": "View Syncer Hydration Budget (ms)",
     "sectionTitle": "View Syncer Hydration Budget (ms)",
@@ -10382,7 +10410,7 @@
     "kind": "section"
   },
   {
-    "id": "759-zero-cache-config#view-syncer-query-hydration-timeout-ms",
+    "id": "761-zero-cache-config#view-syncer-query-hydration-timeout-ms",
     "title": "zero-cache Config",
     "searchTitle": "View Syncer Query Hydration Timeout (ms)",
     "sectionTitle": "View Syncer Query Hydration Timeout (ms)",
@@ -10392,7 +10420,7 @@
     "kind": "section"
   },
   {
-    "id": "760-zero-cache-config#websocket-compression",
+    "id": "762-zero-cache-config#websocket-compression",
     "title": "zero-cache Config",
     "searchTitle": "Websocket Compression",
     "sectionTitle": "Websocket Compression",
@@ -10402,7 +10430,7 @@
     "kind": "section"
   },
   {
-    "id": "761-zero-cache-config#websocket-compression-options",
+    "id": "763-zero-cache-config#websocket-compression-options",
     "title": "zero-cache Config",
     "searchTitle": "Websocket Compression Options",
     "sectionTitle": "Websocket Compression Options",
@@ -10412,7 +10440,7 @@
     "kind": "section"
   },
   {
-    "id": "762-zero-cache-config#websocket-max-payload-bytes",
+    "id": "764-zero-cache-config#websocket-max-payload-bytes",
     "title": "zero-cache Config",
     "searchTitle": "Websocket Max Payload Bytes",
     "sectionTitle": "Websocket Max Payload Bytes",
@@ -10422,7 +10450,7 @@
     "kind": "section"
   },
   {
-    "id": "763-zero-cache-config#yield-threshold-ms",
+    "id": "765-zero-cache-config#yield-threshold-ms",
     "title": "zero-cache Config",
     "searchTitle": "Yield Threshold (ms)",
     "sectionTitle": "Yield Threshold (ms)",
@@ -10432,7 +10460,7 @@
     "kind": "section"
   },
   {
-    "id": "764-zero-cache-config#deprecated-flags",
+    "id": "766-zero-cache-config#deprecated-flags",
     "title": "zero-cache Config",
     "searchTitle": "Deprecated Flags",
     "sectionTitle": "Deprecated Flags",
@@ -10442,7 +10470,7 @@
     "kind": "section"
   },
   {
-    "id": "765-zero-cache-config#change-db",
+    "id": "767-zero-cache-config#change-db",
     "title": "zero-cache Config",
     "searchTitle": "Change DB",
     "sectionTitle": "Change DB",
@@ -10452,7 +10480,7 @@
     "kind": "section"
   },
   {
-    "id": "766-zero-cache-config#change-max-connections",
+    "id": "768-zero-cache-config#change-max-connections",
     "title": "zero-cache Config",
     "searchTitle": "Change Max Connections",
     "sectionTitle": "Change Max Connections",
@@ -10462,7 +10490,7 @@
     "kind": "section"
   },
   {
-    "id": "767-zero-cache-config#change-streamer-mode",
+    "id": "769-zero-cache-config#change-streamer-mode",
     "title": "zero-cache Config",
     "searchTitle": "Change Streamer Mode",
     "sectionTitle": "Change Streamer Mode",
@@ -10472,7 +10500,7 @@
     "kind": "section"
   },
   {
-    "id": "768-zero-cache-config#change-streamer-pg-change-log-enabled",
+    "id": "770-zero-cache-config#change-streamer-pg-change-log-enabled",
     "title": "zero-cache Config",
     "searchTitle": "Change Streamer PG Change Log Enabled",
     "sectionTitle": "Change Streamer PG Change Log Enabled",
@@ -10482,7 +10510,7 @@
     "kind": "section"
   },
   {
-    "id": "769-zero-cache-config#change-streamer-sqlite-change-log-mode",
+    "id": "771-zero-cache-config#change-streamer-sqlite-change-log-mode",
     "title": "zero-cache Config",
     "searchTitle": "Change Streamer SQLite Change Log Mode",
     "sectionTitle": "Change Streamer SQLite Change Log Mode",
@@ -10492,7 +10520,7 @@
     "kind": "section"
   },
   {
-    "id": "770-zero-cache-config#change-streamer-sqlite-change-log-read-percent",
+    "id": "772-zero-cache-config#change-streamer-sqlite-change-log-read-percent",
     "title": "zero-cache Config",
     "searchTitle": "Change Streamer SQLite Change Log Read Percent",
     "sectionTitle": "Change Streamer SQLite Change Log Read Percent",
@@ -10502,7 +10530,7 @@
     "kind": "section"
   },
   {
-    "id": "771-zero-cache-config#change-streamer-sqlite-change-log-cold-read-percent",
+    "id": "773-zero-cache-config#change-streamer-sqlite-change-log-cold-read-percent",
     "title": "zero-cache Config",
     "searchTitle": "Change Streamer SQLite Change Log Cold Read Percent",
     "sectionTitle": "Change Streamer SQLite Change Log Cold Read Percent",
@@ -10512,7 +10540,7 @@
     "kind": "section"
   },
   {
-    "id": "772-zero-cache-config#change-streamer-sqlite-change-log-compare-percent",
+    "id": "774-zero-cache-config#change-streamer-sqlite-change-log-compare-percent",
     "title": "zero-cache Config",
     "searchTitle": "Change Streamer SQLite Change Log Compare Percent",
     "sectionTitle": "Change Streamer SQLite Change Log Compare Percent",
@@ -10522,7 +10550,7 @@
     "kind": "section"
   },
   {
-    "id": "773-zero-cache-config#litestream-backup-using-v5",
+    "id": "775-zero-cache-config#litestream-backup-using-v5",
     "title": "zero-cache Config",
     "searchTitle": "Litestream Backup Using V5",
     "sectionTitle": "Litestream Backup Using V5",
@@ -10532,7 +10560,7 @@
     "kind": "section"
   },
   {
-    "id": "774-zero-cache-config#litestream-config-path",
+    "id": "776-zero-cache-config#litestream-config-path",
     "title": "zero-cache Config",
     "searchTitle": "Litestream Config Path",
     "sectionTitle": "Litestream Config Path",
@@ -10542,7 +10570,7 @@
     "kind": "section"
   },
   {
-    "id": "775-zero-cache-config#litestream-executable",
+    "id": "777-zero-cache-config#litestream-executable",
     "title": "zero-cache Config",
     "searchTitle": "Litestream Executable",
     "sectionTitle": "Litestream Executable",
@@ -10552,7 +10580,7 @@
     "kind": "section"
   },
   {
-    "id": "776-zero-cache-config#litestream-incremental-backup-interval-minutes",
+    "id": "778-zero-cache-config#litestream-incremental-backup-interval-minutes",
     "title": "zero-cache Config",
     "searchTitle": "Litestream Incremental Backup Interval Minutes",
     "sectionTitle": "Litestream Incremental Backup Interval Minutes",
@@ -10562,7 +10590,7 @@
     "kind": "section"
   },
   {
-    "id": "777-zero-cache-config#litestream-maximum-checkpoint-page-count",
+    "id": "779-zero-cache-config#litestream-maximum-checkpoint-page-count",
     "title": "zero-cache Config",
     "searchTitle": "Litestream Maximum Checkpoint Page Count",
     "sectionTitle": "Litestream Maximum Checkpoint Page Count",
@@ -10572,7 +10600,7 @@
     "kind": "section"
   },
   {
-    "id": "778-zero-cache-config#litestream-minimum-checkpoint-page-count",
+    "id": "780-zero-cache-config#litestream-minimum-checkpoint-page-count",
     "title": "zero-cache Config",
     "searchTitle": "Litestream Minimum Checkpoint Page Count",
     "sectionTitle": "Litestream Minimum Checkpoint Page Count",
@@ -10582,7 +10610,7 @@
     "kind": "section"
   },
   {
-    "id": "779-zero-cache-config#litestream-restore-using-v5",
+    "id": "781-zero-cache-config#litestream-restore-using-v5",
     "title": "zero-cache Config",
     "searchTitle": "Litestream Restore Using V5",
     "sectionTitle": "Litestream Restore Using V5",
@@ -10592,7 +10620,7 @@
     "kind": "section"
   },
   {
-    "id": "780-zero-cache-config#auth-jwk",
+    "id": "782-zero-cache-config#auth-jwk",
     "title": "zero-cache Config",
     "searchTitle": "Auth JWK",
     "sectionTitle": "Auth JWK",
@@ -10602,7 +10630,7 @@
     "kind": "section"
   },
   {
-    "id": "781-zero-cache-config#auth-jwks-url",
+    "id": "783-zero-cache-config#auth-jwks-url",
     "title": "zero-cache Config",
     "searchTitle": "Auth JWKS URL",
     "sectionTitle": "Auth JWKS URL",
@@ -10612,7 +10640,7 @@
     "kind": "section"
   },
   {
-    "id": "782-zero-cache-config#auth-secret",
+    "id": "784-zero-cache-config#auth-secret",
     "title": "zero-cache Config",
     "searchTitle": "Auth Secret",
     "sectionTitle": "Auth Secret",
@@ -10760,7 +10788,7 @@
     "kind": "page"
   },
   {
-    "id": "783-zql#create-a-builder",
+    "id": "785-zql#create-a-builder",
     "title": "ZQL",
     "searchTitle": "Create a Builder",
     "sectionTitle": "Create a Builder",
@@ -10770,7 +10798,7 @@
     "kind": "section"
   },
   {
-    "id": "784-zql#select",
+    "id": "786-zql#select",
     "title": "ZQL",
     "searchTitle": "Select",
     "sectionTitle": "Select",
@@ -10780,7 +10808,7 @@
     "kind": "section"
   },
   {
-    "id": "785-zql#ordering",
+    "id": "787-zql#ordering",
     "title": "ZQL",
     "searchTitle": "Ordering",
     "sectionTitle": "Ordering",
@@ -10790,7 +10818,7 @@
     "kind": "section"
   },
   {
-    "id": "786-zql#limit",
+    "id": "788-zql#limit",
     "title": "ZQL",
     "searchTitle": "Limit",
     "sectionTitle": "Limit",
@@ -10800,7 +10828,7 @@
     "kind": "section"
   },
   {
-    "id": "787-zql#paging",
+    "id": "789-zql#paging",
     "title": "ZQL",
     "searchTitle": "Paging",
     "sectionTitle": "Paging",
@@ -10810,7 +10838,7 @@
     "kind": "section"
   },
   {
-    "id": "788-zql#getting-a-single-result",
+    "id": "790-zql#getting-a-single-result",
     "title": "ZQL",
     "searchTitle": "Getting a Single Result",
     "sectionTitle": "Getting a Single Result",
@@ -10820,7 +10848,7 @@
     "kind": "section"
   },
   {
-    "id": "789-zql#relationships",
+    "id": "791-zql#relationships",
     "title": "ZQL",
     "searchTitle": "Relationships",
     "sectionTitle": "Relationships",
@@ -10830,7 +10858,7 @@
     "kind": "section"
   },
   {
-    "id": "790-zql#refining-relationships",
+    "id": "792-zql#refining-relationships",
     "title": "ZQL",
     "searchTitle": "Refining Relationships",
     "sectionTitle": "Refining Relationships",
@@ -10840,7 +10868,7 @@
     "kind": "section"
   },
   {
-    "id": "791-zql#nested-relationships",
+    "id": "793-zql#nested-relationships",
     "title": "ZQL",
     "searchTitle": "Nested Relationships",
     "sectionTitle": "Nested Relationships",
@@ -10850,7 +10878,7 @@
     "kind": "section"
   },
   {
-    "id": "792-zql#where",
+    "id": "794-zql#where",
     "title": "ZQL",
     "searchTitle": "Where",
     "sectionTitle": "Where",
@@ -10860,7 +10888,7 @@
     "kind": "section"
   },
   {
-    "id": "793-zql#comparison-operators",
+    "id": "795-zql#comparison-operators",
     "title": "ZQL",
     "searchTitle": "Comparison Operators",
     "sectionTitle": "Comparison Operators",
@@ -10870,7 +10898,7 @@
     "kind": "section"
   },
   {
-    "id": "794-zql#equals-is-the-default-comparison-operator",
+    "id": "796-zql#equals-is-the-default-comparison-operator",
     "title": "ZQL",
     "searchTitle": "Equals is the Default Comparison Operator",
     "sectionTitle": "Equals is the Default Comparison Operator",
@@ -10880,7 +10908,7 @@
     "kind": "section"
   },
   {
-    "id": "795-zql#comparing-to-null",
+    "id": "797-zql#comparing-to-null",
     "title": "ZQL",
     "searchTitle": "Comparing to null",
     "sectionTitle": "Comparing to null",
@@ -10890,7 +10918,7 @@
     "kind": "section"
   },
   {
-    "id": "796-zql#comparing-to-undefined",
+    "id": "798-zql#comparing-to-undefined",
     "title": "ZQL",
     "searchTitle": "Comparing to undefined",
     "sectionTitle": "Comparing to undefined",
@@ -10900,7 +10928,7 @@
     "kind": "section"
   },
   {
-    "id": "797-zql#compound-filters",
+    "id": "799-zql#compound-filters",
     "title": "ZQL",
     "searchTitle": "Compound Filters",
     "sectionTitle": "Compound Filters",
@@ -10910,7 +10938,7 @@
     "kind": "section"
   },
   {
-    "id": "798-zql#comparing-literal-values",
+    "id": "800-zql#comparing-literal-values",
     "title": "ZQL",
     "searchTitle": "Comparing Literal Values",
     "sectionTitle": "Comparing Literal Values",
@@ -10920,7 +10948,7 @@
     "kind": "section"
   },
   {
-    "id": "799-zql#json-filters",
+    "id": "801-zql#json-filters",
     "title": "ZQL",
     "searchTitle": "JSON Filters",
     "sectionTitle": "JSON Filters",
@@ -10930,7 +10958,7 @@
     "kind": "section"
   },
   {
-    "id": "800-zql#comparisons-are-type-strict",
+    "id": "802-zql#comparisons-are-type-strict",
     "title": "ZQL",
     "searchTitle": "Comparisons Are Type-Strict",
     "sectionTitle": "Comparisons Are Type-Strict",
@@ -10940,7 +10968,7 @@
     "kind": "section"
   },
   {
-    "id": "801-zql#missing-values",
+    "id": "803-zql#missing-values",
     "title": "ZQL",
     "searchTitle": "Missing Values",
     "sectionTitle": "Missing Values",
@@ -10950,7 +10978,7 @@
     "kind": "section"
   },
   {
-    "id": "802-zql#relationship-filters",
+    "id": "804-zql#relationship-filters",
     "title": "ZQL",
     "searchTitle": "Relationship Filters",
     "sectionTitle": "Relationship Filters",
@@ -10960,7 +10988,7 @@
     "kind": "section"
   },
   {
-    "id": "803-zql#aggregates",
+    "id": "805-zql#aggregates",
     "title": "ZQL",
     "searchTitle": "Aggregates",
     "sectionTitle": "Aggregates",
@@ -10970,7 +10998,7 @@
     "kind": "section"
   },
   {
-    "id": "804-zql#json-path-aggregates",
+    "id": "806-zql#json-path-aggregates",
     "title": "ZQL",
     "searchTitle": "JSON Path Aggregates",
     "sectionTitle": "JSON Path Aggregates",
@@ -10980,7 +11008,7 @@
     "kind": "section"
   },
   {
-    "id": "805-zql#distinct",
+    "id": "807-zql#distinct",
     "title": "ZQL",
     "searchTitle": "Distinct",
     "sectionTitle": "Distinct",
@@ -10990,7 +11018,7 @@
     "kind": "section"
   },
   {
-    "id": "806-zql#group-by",
+    "id": "808-zql#group-by",
     "title": "ZQL",
     "searchTitle": "Group By",
     "sectionTitle": "Group By",
@@ -11000,7 +11028,7 @@
     "kind": "section"
   },
   {
-    "id": "807-zql#type-helpers",
+    "id": "809-zql#type-helpers",
     "title": "ZQL",
     "searchTitle": "Type Helpers",
     "sectionTitle": "Type Helpers",
@@ -11010,7 +11038,7 @@
     "kind": "section"
   },
   {
-    "id": "808-zql#planning",
+    "id": "810-zql#planning",
     "title": "ZQL",
     "searchTitle": "Planning",
     "sectionTitle": "Planning",
@@ -11020,7 +11048,7 @@
     "kind": "section"
   },
   {
-    "id": "809-zql#inspecting-query-plans",
+    "id": "811-zql#inspecting-query-plans",
     "title": "ZQL",
     "searchTitle": "Inspecting Query Plans",
     "sectionTitle": "Inspecting Query Plans",
@@ -11030,7 +11058,7 @@
     "kind": "section"
   },
   {
-    "id": "810-zql#manually-flipping-joins",
+    "id": "812-zql#manually-flipping-joins",
     "title": "ZQL",
     "searchTitle": "Manually Flipping Joins",
     "sectionTitle": "Manually Flipping Joins",
@@ -11040,7 +11068,7 @@
     "kind": "section"
   },
   {
-    "id": "811-zql#scalar-subqueries",
+    "id": "813-zql#scalar-subqueries",
     "title": "ZQL",
     "searchTitle": "Scalar Subqueries",
     "sectionTitle": "Scalar Subqueries",
@@ -11050,7 +11078,7 @@
     "kind": "section"
   },
   {
-    "id": "812-zql#why-it-matters",
+    "id": "814-zql#why-it-matters",
     "title": "ZQL",
     "searchTitle": "Why It Matters",
     "sectionTitle": "Why It Matters",
@@ -11060,7 +11088,7 @@
     "kind": "section"
   },
   {
-    "id": "813-zql#trade-offs",
+    "id": "815-zql#trade-offs",
     "title": "ZQL",
     "searchTitle": "Trade-offs",
     "sectionTitle": "Trade-offs",
@@ -11070,7 +11098,7 @@
     "kind": "section"
   },
   {
-    "id": "814-zql#future-work",
+    "id": "816-zql#future-work",
     "title": "ZQL",
     "searchTitle": "Future Work",
     "sectionTitle": "Future Work",

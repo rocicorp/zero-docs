@@ -75,8 +75,18 @@ High-availability replication is enabled by default, even with a single manager.
 
 Before upgrading a self-hosted deployment:
 
-- For [HA replication](/docs/self-host#high-availability-replication), configure view-syncers to connect to a replication-manager or private load balancer using `ZERO_CHANGE_STREAMER_URI`.
+- Configure view-syncers to connect to a replication-manager or private load balancer using `ZERO_CHANGE_STREAMER_URI`.
+- Ensure `ZERO_LITESTREAM_BACKUP_URL` ends with `/`, for example `s3://acme-zero-backups/v1/`. All replication-managers should use the same folder URL.
 - Make sure your backup setup supports HA replication. HA backups require a [compatible Litestream v5 executable](/docs/zero-cache-config#litestream-v5-executable), which is included in the official Zero Docker image.
-- Remove the [deprecated change-log flags](/docs/zero-cache-config#deprecated-flags) from your launch scripts.
+- Allow local disk space for each manager's replica and change log, plus enough Postgres replication slots and WAL storage for managers that overlap during deployments.
+- Remove the [unsupported change-log flags](/docs/zero-cache-config#deprecated-flags) from your launch scripts.
+
+To get failover, run at least two replication-managers, each with its own local replica storage. See [High Availability Replication](/docs/self-host#high-availability-replication) for the deployment requirements.
 
 To keep a non-HA deployment, follow [Legacy Replication](/docs/self-host#legacy-replication). Litestream v0.3.x backups and restores are deprecated; to retain them, apply the [legacy backup configuration](/docs/self-host#keeping-legacy-backups-and-restores) before upgrading.
+
+### Database Certificates
+
+Connections to known hosted Postgres providers now verify TLS certificates and hostnames by default. A connection that previously worked without verification may fail after upgrading.
+
+Use [`zero-db-check`](/docs/connecting-to-postgres#checking-your-database) with your deployment's database settings before rolling out the upgrade. See [Database TLS](/docs/connecting-to-postgres#tls) for certificate and proxy configuration.

@@ -737,8 +737,8 @@ Likewise, during deploys, give `zero-cache`, `replication-manager`, and `view-sy
 The feature is enabled by default. To benefit from it:
 
 1. Run at least two replication-managers in separate failure domains, such as availability zones.
-2. Use the same upstream database, app ID, publications, change-streamer secret, and backup folder on all of them.
-3. Give each manager its own local replica storage. Managers must not share writable SQLite files. The Kubernetes example uses a separate `emptyDir` per pod; the Compose example needs a separate volume for each manager.
+2. Use the same upstream database, app ID, publications, change-streamer secret, and backup folder on all of them. Set [`ZERO_LITESTREAM_BACKUP_URL`](/docs/zero-cache-config#litestream-backup-url) to a folder URL ending in `/`, such as `s3://acme-zero-backups/v1/`. Each manager writes to its own subfolder. Without the trailing slash, backups are placed alongside `v1` rather than inside it.
+3. Give each manager its own local replica storage, with enough disk space for both the replica and its SQLite change log. Managers must not share writable SQLite files. The Kubernetes example uses a separate `emptyDir` per pod; the Compose example needs a separate volume for each manager.
 4. Set `ZERO_CHANGE_STREAMER_URI` on view-syncers to a private endpoint that routes to healthy managers. The load balancer must support WebSockets. Use `/` for readiness checks and `/keepalive` for liveness checks.
 5. Allow enough Postgres replication slots and WAL storage for all managers, including temporary replacements.
 
@@ -800,6 +800,16 @@ Zero-cache is backed by a SQLite replica of your database. The SQLite replica
 uses upstream Postgres as the source of truth. If the replica is missing or a
 litestream restore fails, the replication-manager will resync the replica from
 upstream on the next start.
+
+### Rebuilding Affected Replicas
+
+Some replication fixes require rebuilding affected replicas from Postgres. Rebuild an existing replica if it contains:
+
+- Timestamp keys just before 1970 or date keys in years 1–99 that were stored incorrectly during replication.
+- `float4` keys or timestamp keys affected by precision errors during initial sync.
+- Rows merged because an unpublished generated column was omitted from a composite primary key.
+
+Upgrading does not repair these stored values, and restoring the same backup preserves the incorrect data. Let pending client mutations reach the server, then follow [Rebuilding from Postgres](/docs/debug/replication#rebuilding-from-postgres).
 
 ## Performance
 

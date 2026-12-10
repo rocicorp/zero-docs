@@ -750,50 +750,6 @@ Backups require Litestream v5. The official Zero image includes it; other instal
 
 Postgres-server failover needs its own configuration. See the [provider-specific guidance](/docs/connecting-to-postgres#provider-specific-notes).
 
-## Legacy Replication
-
-Legacy replication uses one replication-manager and stores replication changes in the Postgres [change DB](/docs/zero-cache-config#change-db). It still supports multiple view-syncers.
-
-To keep this mode when upgrading, set `ZERO_UPSTREAM_PG_HIGH_AVAILABILITY_REPLICATION=false` on every node. Keep access to `ZERO_CHANGE_DB`, which defaults to the upstream database. V5 backups, V5 restores, and slot-per-replica can stay enabled.
-
-If your deployment has already used HA replication, follow [Rolling Back High Availability Replication](#rolling-back-high-availability-replication) first.
-
-### Keeping Legacy Backups and Restores
-
-Litestream v0.3.x backups and restores are deprecated. To keep an existing V3 backup setup, set all four options on every node before upgrading:
-
-```sh
-ZERO_UPSTREAM_PG_HIGH_AVAILABILITY_REPLICATION=false
-ZERO_UPSTREAM_PG_REPLICATION_SLOT_PER_REPLICA=false
-ZERO_LITESTREAM_RESTORE_USING_V5=false
-ZERO_LITESTREAM_BACKUP_USING_V5=false
-```
-
-Keep the existing backup URL, storage credentials, and change DB configuration. The official Zero image includes the V3 executable and YAML configuration. Other installations must set [`ZERO_LITESTREAM_EXECUTABLE`](/docs/zero-cache-config#litestream-executable) and [`ZERO_LITESTREAM_CONFIG_PATH`](/docs/zero-cache-config#litestream-config-path) to Rocicorp's compatible v0.3.x executable and configuration.
-
-V5 can restore unencrypted V3 backups, so those deployments can keep `ZERO_LITESTREAM_RESTORE_USING_V5=true`. Age-encrypted V3 backups require the legacy restore path. V3 cannot restore V5 backups.
-
-### Rolling Back High Availability Replication
-
-To return an HA deployment to legacy replication with one manager:
-
-1. Roll back clients and API servers as needed, then view-syncers.
-2. Configure one replacement replication-manager with:
-
-   ```text
-   ZERO_UPSTREAM_PG_HIGH_AVAILABILITY_REPLICATION=false
-   ZERO_UPSTREAM_PG_REPLICATION_SLOT_PER_REPLICA=true
-   ZERO_LITESTREAM_RESTORE_USING_V5=true
-   ZERO_LITESTREAM_BACKUP_USING_V5=true
-   ```
-
-3. Keep the same backup folder and app configuration. Restore access to `ZERO_CHANGE_DB`, or the upstream database if that setting was unset.
-4. Wait for the replacement to restore its backup and become ready, then retire the HA managers.
-
-HA mode does not maintain the Postgres change log, so the replacement rebuilds it from the backup. Keep slot-per-replica and V5 backups enabled during this transition. Disabling slot-per-replica at the same time can require a full resync.
-
-Rolling back to an older Zero version that does not understand replica-specific backup paths can also require a full resync.
-
 ## Replica Lifecycle
 
 Zero-cache is backed by a SQLite replica of your database. The SQLite replica
@@ -906,3 +862,47 @@ To upgrade Zero to a new major version, first deploy the new zero-cache, then th
 ### Configuration
 
 The zero-cache image is configured via environment variables. See [zero-cache Config](/docs/zero-cache-config) for available options.
+
+## Legacy Replication
+
+Legacy replication uses one replication-manager and stores replication changes in the Postgres [change DB](/docs/zero-cache-config#change-db). It still supports multiple view-syncers.
+
+To keep this mode when upgrading, set `ZERO_UPSTREAM_PG_HIGH_AVAILABILITY_REPLICATION=false` on every node. Keep access to `ZERO_CHANGE_DB`, which defaults to the upstream database. V5 backups, V5 restores, and slot-per-replica can stay enabled.
+
+If your deployment has already used HA replication, follow [Rolling Back High Availability Replication](#rolling-back-high-availability-replication) first.
+
+### Keeping Legacy Backups and Restores
+
+Litestream v0.3.x backups and restores are deprecated. To keep an existing V3 backup setup, set all four options on every node before upgrading:
+
+```sh
+ZERO_UPSTREAM_PG_HIGH_AVAILABILITY_REPLICATION=false
+ZERO_UPSTREAM_PG_REPLICATION_SLOT_PER_REPLICA=false
+ZERO_LITESTREAM_RESTORE_USING_V5=false
+ZERO_LITESTREAM_BACKUP_USING_V5=false
+```
+
+Keep the existing backup URL, storage credentials, and change DB configuration. The official Zero image includes the V3 executable and YAML configuration. Other installations must set [`ZERO_LITESTREAM_EXECUTABLE`](/docs/zero-cache-config#litestream-executable) and [`ZERO_LITESTREAM_CONFIG_PATH`](/docs/zero-cache-config#litestream-config-path) to Rocicorp's compatible v0.3.x executable and configuration.
+
+V5 can restore unencrypted V3 backups, so those deployments can keep `ZERO_LITESTREAM_RESTORE_USING_V5=true`. Age-encrypted V3 backups require the legacy restore path. V3 cannot restore V5 backups.
+
+### Rolling Back High Availability Replication
+
+To return an HA deployment to legacy replication with one manager:
+
+1. Roll back clients and API servers as needed, then view-syncers.
+2. Configure one replacement replication-manager with:
+
+   ```text
+   ZERO_UPSTREAM_PG_HIGH_AVAILABILITY_REPLICATION=false
+   ZERO_UPSTREAM_PG_REPLICATION_SLOT_PER_REPLICA=true
+   ZERO_LITESTREAM_RESTORE_USING_V5=true
+   ZERO_LITESTREAM_BACKUP_USING_V5=true
+   ```
+
+3. Keep the same backup folder and app configuration. Restore access to `ZERO_CHANGE_DB`, or the upstream database if that setting was unset.
+4. Wait for the replacement to restore its backup and become ready, then retire the HA managers.
+
+HA mode does not maintain the Postgres change log, so the replacement rebuilds it from the backup. Keep slot-per-replica and V5 backups enabled during this transition. Disabling slot-per-replica at the same time can require a full resync.
+
+Rolling back to an older Zero version that does not understand replica-specific backup paths can also require a full resync.

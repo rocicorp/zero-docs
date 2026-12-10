@@ -225,7 +225,7 @@ default: `15000`
 
 The replication endpoint for a view-syncer. Set this on every view-syncer in a multi-node deployment. Use the replication-manager's URI, or a private load balancer that supports WebSockets and routes to healthy replication-managers. The default change-streamer port is 4849.
 
-Automatic discovery (`ZERO_CHANGE_STREAMER_MODE=discover`) is deprecated and is rejected when [high-availability replication](#upstream-pg-high-availability-replication) is enabled.
+For deployment and discovery-mode migration guidance, see [High Availability Replication](/docs/self-host#high-availability-replication).
 
 flag: `--change-streamer-uri`<br/>
 env: `ZERO_CHANGE_STREAMER_URI`<br/>
@@ -390,6 +390,8 @@ This is required in multi-node deployments so view-syncers can restore a snapsho
 
 With Litestream v5 backups (the default), use the same folder URL on all replication-managers and end it with `/`, for example `s3://acme-zero-backups/v1/`. Each manager writes to its own subfolder. Without the trailing slash, backups are placed alongside `v1` rather than inside it.
 
+Zero does not delete subfolders left by previous replication-managers. Use an object-store lifecycle expiration rule to clean them up. Every file a restore needs is at most about one [snapshot interval](#litestream-snapshot-backup-interval-hours) old, so set the expiration to at least twice that interval.
+
 flag: `--litestream-backup-url`<br/>
 env: `ZERO_LITESTREAM_BACKUP_URL`<br/>
 
@@ -410,85 +412,27 @@ flag: `--litestream-checkpoint-threshold-mb`<br/>
 env: `ZERO_LITESTREAM_CHECKPOINT_THRESHOLD_MB`<br/>
 default: `40`
 
-### Litestream Config Path
-
-Path to the litestream yaml config file. zero-cache will run this with its environment variables, which can be referenced in the file via `${ENV}` substitution, for example:
-
-- ZERO_REPLICA_FILE for the db Path
-- ZERO_LITESTREAM_BACKUP_LOCATION for the db replica url
-- ZERO_LITESTREAM_LOG_LEVEL for the log Level
-- ZERO_LOG_FORMAT for the log type
-
-flag: `--litestream-config-path`<br/>
-env: `ZERO_LITESTREAM_CONFIG_PATH`<br/>
-default: `./src/services/litestream/config.yml`
-
 ### Litestream Config Path V5
 
-Path to the Litestream v5 YAML config file. `zero-cache` runs this file with the same environment-variable substitution described for `ZERO_LITESTREAM_CONFIG_PATH`.
+Path to the Litestream v5 YAML config file. `zero-cache` runs it with environment variables that can be referenced using `${ENV}` substitution:
+
+- `ZERO_REPLICA_FILE` for the database path.
+- `ZERO_LITESTREAM_BACKUP_URL` for the backup URL.
+- `ZERO_LITESTREAM_LOG_LEVEL` for the log level.
+- `ZERO_LOG_FORMAT` for the log format.
 
 flag: `--litestream-config-path-v5`<br/>
 env: `ZERO_LITESTREAM_CONFIG_PATH_V5`<br/>
 default: `./src/services/litestream/config-v5.yml`
 
-### Litestream Executable
-
-Path to the litestream executable. This must be built from the `rocicorp/litestream` fork. This option has no effect if litestream-backup-url is unspecified.
-
-flag: `--litestream-executable`<br/>
-env: `ZERO_LITESTREAM_EXECUTABLE`<br/>
-
 ### Litestream V5 Executable
 
-Path to the Litestream v0.5.x executable used for backups and restores. It is required when a backup URL is configured and either v5 option is enabled. The official Zero Docker image includes Rocicorp's compatible build.
+Path to the Litestream v0.5.x executable used for backups and restores by default. It is required when a backup URL is configured and V5 backups or restores are enabled. The official Zero Docker image includes Rocicorp's compatible build.
 
-A custom executable must support `litestream restore -fork-to-url`. Litestream v0.5.8 and later can read both legacy WAL and LTX backups, choosing the format with the latest data.
+A custom executable must support `litestream restore -fork-to-url`. For V3 backup compatibility, see [Keeping Legacy Backups and Restores](/docs/self-host#keeping-legacy-backups-and-restores).
 
 flag: `--litestream-executable-v5`<br/>
 env: `ZERO_LITESTREAM_EXECUTABLE_V5`<br/>
-
-### Litestream Restore Using V5
-
-Use `ZERO_LITESTREAM_EXECUTABLE_V5` for restores. [High-availability replication](#upstream-pg-high-availability-replication) forces this on.
-
-To keep legacy backups and restores, set all four options before upgrading:
-
-```text
-ZERO_UPSTREAM_PG_HIGH_AVAILABILITY_REPLICATION=false
-ZERO_UPSTREAM_PG_REPLICATION_SLOT_PER_REPLICA=false
-ZERO_LITESTREAM_RESTORE_USING_V5=false
-ZERO_LITESTREAM_BACKUP_USING_V5=false
-```
-
-For a deployment that has already used HA replication, first follow the [rollback procedure](/docs/self-host#rolling-back-high-availability-replication).
-
-Litestream v0.5 cannot restore legacy backups encrypted with Age. Keep legacy restore enabled for those backups or migrate them before enabling v5 restore.
-
-flag: `--litestream-restore-using-v5`<br/>
-env: `ZERO_LITESTREAM_RESTORE_USING_V5`<br/>
-default: `true`
-
-### Litestream Backup Using V5
-
-Write LTX backups with Litestream v0.5.x. This requires `ZERO_LITESTREAM_RESTORE_USING_V5`, which is enabled by default. [High-availability replication](#upstream-pg-high-availability-replication) forces both options on.
-
-To write legacy WAL backups with Litestream v0.3.x, disable high-availability replication and slot-per-replica, then set this option to `false`. Follow the [rollback procedure](/docs/self-host#rolling-back-high-availability-replication) before moving an existing HA deployment to legacy backups.
-
-Zero requests an incremental backup every `ZERO_LITESTREAM_INCREMENTAL_BACKUP_INTERVAL_SECONDS`, and acknowledges upstream changes only after a backup containing them has completed.
-
-Each replication-manager backs up to its own subfolder of the folder URL configured by `ZERO_LITESTREAM_BACKUP_URL`. Zero does not delete subfolders left by previous replication-managers. The simplest way to remove them is an object-store lifecycle expiration rule. Every file a restore needs is at most about `ZERO_LITESTREAM_SNAPSHOT_BACKUP_INTERVAL_HOURS` old, so an expiration of at least twice that interval is safe. Rolling back to a server that does not understand replica-specific paths can require a full resync.
-
-flag: `--litestream-backup-using-v5`<br/>
-env: `ZERO_LITESTREAM_BACKUP_USING_V5`<br/>
-default: `true`
-
-### Litestream Incremental Backup Interval Minutes
-
-The interval between incremental Litestream v3 backups of the replica. Shorter intervals reduce the amount of change history that needs to be replayed when catching up a new view-syncer, at the expense of increasing the number of files needed to download for the initial restore. For v5 backups, use `ZERO_LITESTREAM_INCREMENTAL_BACKUP_INTERVAL_SECONDS`.
-
-flag: `--litestream-incremental-backup-interval-minutes`<br/>
-env: `ZERO_LITESTREAM_INCREMENTAL_BACKUP_INTERVAL_MINUTES`<br/>
-default: `15`
 
 ### Litestream Incremental Backup Interval Seconds
 
@@ -497,14 +441,6 @@ The interval between incremental Litestream v5 backups. Zero does not acknowledg
 flag: `--litestream-incremental-backup-interval-seconds`<br/>
 env: `ZERO_LITESTREAM_INCREMENTAL_BACKUP_INTERVAL_SECONDS`<br/>
 default: `15`
-
-### Litestream Maximum Checkpoint Page Count
-
-The WAL page count at which SQLite performs a RESTART checkpoint, which blocks writers until complete. Defaults to `minCheckpointPageCount * 10`. Set to `0` to disable RESTART checkpoints entirely. This setting is ignored when backing up with Litestream v5.
-
-flag: `--litestream-max-checkpoint-page-count`<br/>
-env: `ZERO_LITESTREAM_MAX_CHECKPOINT_PAGE_COUNT`<br/>
-default: `minCheckpointPageCount * 10`<br/>
 
 ### Litestream Multipart Concurrency
 
@@ -558,7 +494,11 @@ default: `48`
 
 ### Litestream Snapshot Backup Interval Hours
 
-The interval between snapshot backups of the replica. Snapshot backups make a full copy of the database to a new Litestream generation. Zero retains the previous generation for six additional hours so an active restore can finish before its snapshot and WAL files are removed. This improves restore time and safety at the expense of bandwidth and temporary backup storage. The setting applies to v3 and v5 backups, although v5 generally does not need frequent snapshots for restore speed.
+The interval between snapshot backups. Applies to both Litestream v3 and v5.
+
+V5 builds snapshots by compacting existing backup files rather than copying the live replica, so snapshots do not block WAL checkpoints. They keep every file needed for a restore within about one snapshot interval of age, allowing [lifecycle expiration rules](#litestream-backup-url) to clean up old backups.
+
+V3 copies the database to a new Litestream generation. Zero retains the previous generation for six additional hours so active restores can finish. Shorter intervals improve restore time at the expense of bandwidth and temporary storage.
 
 flag: `--litestream-snapshot-backup-interval-hours`<br/>
 env: `ZERO_LITESTREAM_SNAPSHOT_BACKUP_INTERVAL_HOURS`<br/>
@@ -936,9 +876,9 @@ This option forces the following settings to `true`, even if they are separately
 - `ZERO_LITESTREAM_RESTORE_USING_V5`
 - `ZERO_LITESTREAM_BACKUP_USING_V5`
 
-When backups are configured, supply a [Litestream v5 executable](#litestream-v5-executable); the official Zero image includes it. Set [`ZERO_CHANGE_STREAMER_URI`](#change-streamer-uri) on view-syncers. Automatic discovery is not supported in this mode.
+See [High Availability Replication](/docs/self-host#high-availability-replication) for deployment requirements.
 
-To return to legacy replication, set this to `false` and keep slot-per-replica and v5 backups enabled. Follow [Rolling Back High Availability Replication](/docs/self-host#rolling-back-high-availability-replication) to rebuild the Postgres change log from a backup.
+To disable this mode, follow [Legacy Replication](/docs/self-host#legacy-replication), including the rollback procedure for deployments that have already used HA.
 
 flag: `--upstream-pg-high-availability-replication`<br/>
 env: `ZERO_UPSTREAM_PG_HIGH_AVAILABILITY_REPLICATION`<br/>
@@ -960,9 +900,9 @@ Give each replication-manager its own replication slot.
 
 A replacement manager restores a backup and catches up while the existing manager keeps serving. Allow one slot per running manager, including replacements. Each slot retains WAL until it is consumed or the slot is dropped. Zero automatically drops slots left by managers that are no longer running.
 
-When backups are configured, this requires [Litestream v5 backups](#litestream-backup-using-v5). [High-availability replication](#upstream-pg-high-availability-replication) forces slot-per-replica on.
+When backups are configured, this requires Litestream v5 backups. [High-availability replication](#upstream-pg-high-availability-replication) forces slot-per-replica on.
 
-In legacy mode, one replication-manager takes over from the previous one after catching up. Its backup and Postgres change DB remain compatible with the shared-slot mode. Follow the [HA rollback procedure](/docs/self-host#rolling-back-high-availability-replication) before disabling slot-per-replica on a deployment that has run in HA mode.
+For shared-slot compatibility and HA rollback, see [Legacy Replication](/docs/self-host#legacy-replication).
 
 flag: `--upstream-pg-replication-slot-per-replica`<br/>
 env: `ZERO_UPSTREAM_PG_REPLICATION_SLOT_PER_REPLICA`<br/>
@@ -1056,9 +996,9 @@ default: `10`
 
 ### Change DB
 
-The Postgres database used to store recent replication changes in legacy replication mode. Defaults to the upstream database.
+The Postgres database used to store recent replication changes in [legacy replication mode](/docs/self-host#legacy-replication). Defaults to the upstream database.
 
-[High-availability replication](#upstream-pg-high-availability-replication), enabled by default, stores changes in SQLite instead. Keep the old database configuration and access available if you need to [roll back to legacy replication](/docs/self-host#rolling-back-high-availability-replication).
+[High-availability replication](#upstream-pg-high-availability-replication) stores changes in SQLite instead. See the [rollback procedure](/docs/self-host#rolling-back-high-availability-replication) for restoring access to the change DB.
 
 flag: `--change-db`<br/>
 env: `ZERO_CHANGE_DB`<br/>
@@ -1123,6 +1063,45 @@ env: `ZERO_CHANGE_STREAMER_SQLITE_CHANGE_LOG_COLD_READ_PERCENT`<br/>
 flag: `--change-streamer-sqlite-change-log-compare-percent`<br/>
 env: `ZERO_CHANGE_STREAMER_SQLITE_CHANGE_LOG_COMPARE_PERCENT`<br/>
 
+### Litestream Backup Using V5
+
+Use Litestream v5 for backups. Set to `false` for [legacy V3 backups](/docs/self-host#keeping-legacy-backups-and-restores). V5 backups require [`ZERO_LITESTREAM_RESTORE_USING_V5`](#litestream-restore-using-v5). [High-availability replication](#upstream-pg-high-availability-replication) forces this option on.
+
+flag: `--litestream-backup-using-v5`<br/>
+env: `ZERO_LITESTREAM_BACKUP_USING_V5`<br/>
+default: `true`
+
+### Litestream Config Path
+
+Path to the Litestream v0.3.x YAML configuration for [legacy backups and restores](/docs/self-host#keeping-legacy-backups-and-restores). Supports environment-variable substitution. For V5, use [`ZERO_LITESTREAM_CONFIG_PATH_V5`](#litestream-config-path-v5).
+
+flag: `--litestream-config-path`<br/>
+env: `ZERO_LITESTREAM_CONFIG_PATH`<br/>
+default: `./src/services/litestream/config.yml`
+
+### Litestream Executable
+
+Path to the Litestream v0.3.x executable from the `rocicorp/litestream` fork, used for [legacy backups and restores](/docs/self-host#keeping-legacy-backups-and-restores). For V5, use [`ZERO_LITESTREAM_EXECUTABLE_V5`](#litestream-v5-executable).
+
+flag: `--litestream-executable`<br/>
+env: `ZERO_LITESTREAM_EXECUTABLE`<br/>
+
+### Litestream Incremental Backup Interval Minutes
+
+The interval between incremental Litestream v3 backups. Shorter intervals reduce change-log replay when a view-syncer catches up, but increase the number of files downloaded during restore. For V5, use [`ZERO_LITESTREAM_INCREMENTAL_BACKUP_INTERVAL_SECONDS`](#litestream-incremental-backup-interval-seconds).
+
+flag: `--litestream-incremental-backup-interval-minutes`<br/>
+env: `ZERO_LITESTREAM_INCREMENTAL_BACKUP_INTERVAL_MINUTES`<br/>
+default: `15`
+
+### Litestream Maximum Checkpoint Page Count
+
+The WAL page count at which Litestream v3 performs a RESTART checkpoint, blocking writers until it completes. Set to `0` to disable RESTART checkpoints. Ignored with V5 backups.
+
+flag: `--litestream-max-checkpoint-page-count`<br/>
+env: `ZERO_LITESTREAM_MAX_CHECKPOINT_PAGE_COUNT`<br/>
+default: `minCheckpointPageCount * 10`<br/>
+
 ### Litestream Minimum Checkpoint Page Count
 
 `ZERO_LITESTREAM_MIN_CHECKPOINT_PAGE_COUNT` is deprecated. Use [`ZERO_LITESTREAM_CHECKPOINT_THRESHOLD_MB`](#litestream-checkpoint-threshold-mb) instead.
@@ -1132,6 +1111,14 @@ The WAL page count at which SQLite attempts a PASSIVE checkpoint. If unset, it i
 flag: `--litestream-min-checkpoint-page-count`<br/>
 env: `ZERO_LITESTREAM_MIN_CHECKPOINT_PAGE_COUNT`<br/>
 default: `checkpointThresholdMB * 256`
+
+### Litestream Restore Using V5
+
+Use Litestream v5 for restores. Set to `false` for [legacy V3 restores](/docs/self-host#keeping-legacy-backups-and-restores). [High-availability replication](#upstream-pg-high-availability-replication) forces this option on.
+
+flag: `--litestream-restore-using-v5`<br/>
+env: `ZERO_LITESTREAM_RESTORE_USING_V5`<br/>
+default: `true`
 
 ### Auth JWK
 

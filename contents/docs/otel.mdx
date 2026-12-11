@@ -193,46 +193,48 @@ This callback is called before sending WebSocket messages that trigger API serve
 
 ### zero.sync
 
-| Metric                                               | Type          | Unit | Description                                                                                               |
-| ---------------------------------------------------- | ------------- | ---- | --------------------------------------------------------------------------------------------------------- |
-| `zero_sync_max_protocol_version`                     | Gauge         |      | Highest sync protocol version seen from connecting clients                                                |
-| `zero_sync_active_clients`                           | UpDownCounter |      | Number of currently connected sync clients                                                                |
-| `zero_sync_active_client_groups`                     | Gauge         |      | Number of active ViewSyncerService instances in a syncer worker                                           |
-| `zero_sync_queries`                                  | Gauge         |      | Active IVM pipelines across all client groups in a syncer worker                                          |
-| `zero_sync_rows`                                     | Gauge         |      | CVR-tracked rows across all client groups in a syncer worker                                              |
-| `zero_sync_serving_lag`                              | Gauge         | ms   | Longest time locally ready replica changes have remained unserved across eligible active client groups    |
-| `zero_sync_serving_lag_stats`                        | Gauge         | ms   | Distribution of serving lag across eligible active client groups                                          |
-| `zero_sync_serving_lagging_client_groups`            | Gauge         |      | Eligible active client groups with locally ready replica changes not yet served to clients                |
-| `zero_sync_view_syncer_lag`                          | Histogram     | s    | Time from replica changes becoming ready to ViewSyncer output, sampled once per minute per eligible group |
-| `zero_sync_view_syncer_hydration`                    | Histogram     | s    | Time from a ViewSyncer query sync requiring hydration until output, per client group                      |
-| `zero_sync_e2e_serving_lag`                          | Histogram     | s    | Completion latency from the upstream transaction commit through ViewSyncer output                         |
-| `zero_sync_e2e_serving_lag_clamps`                   | Counter       |      | Negative end-to-end lag observations clamped to zero because the upstream clock was ahead                 |
-| `zero_sync_lock_wait_time`                           | Histogram     | s    | Time spent waiting to acquire the ViewSyncerService lock per operation                                    |
-| `zero_sync_pipeline_resets`                          | Counter       |      | Count of pipeline resets, labeled by `reason`                                                             |
-| `zero_sync_hydration`                                | Counter       |      | Number of query hydrations                                                                                |
-| `zero_sync_hydration_time`                           | Histogram     | s    | Time to hydrate a query                                                                                   |
-| `zero_sync_advance_time`                             | Histogram     | s    | Time to advance all queries for a client group after applying a transaction                               |
-| `zero_sync_poke_time`                                | Histogram     | s    | Time per poke transaction (excludes canceled/noop pokes)                                                  |
-| `zero_sync_poke_transactions`                        | Counter       |      | Count of poke transactions                                                                                |
-| `zero_sync_poke_rows`                                | Counter       |      | Count of poked rows                                                                                       |
-| `zero_sync_cvr_load_attempts`                        | Counter       |      | CVR load attempts                                                                                         |
-| `zero_sync_cvr_load_duration`                        | Histogram     | s    | Time to load a CVR                                                                                        |
-| `zero_sync_cvr_flush_attempts`                       | Counter       |      | CVR flush attempts                                                                                        |
-| `zero_sync_cvr_flush_time`                           | Histogram     | s    | Time to flush a CVR transaction                                                                           |
-| `zero_sync_cvr_rows_flushed`                         | Counter       |      | Number of changed rows flushed to a CVR                                                                   |
-| `zero_sync_websocket_open_connections`               | UpDownCounter |      | Open client WebSocket connections                                                                         |
-| `zero_sync_websocket_connection_attempts`            | Counter       |      | Client WebSocket connection attempts                                                                      |
-| `zero_sync_websocket_connection_successes`           | Counter       |      | Client WebSocket connections successfully initialized                                                     |
-| `zero_sync_websocket_connection_failures`            | Counter       |      | Client WebSocket connection attempts that failed before initialization                                    |
-| `zero_sync_websocket_errors`                         | Counter       |      | Client WebSocket error events                                                                             |
-| `zero_sync_ivm_advance_time`                         | Histogram     | s    | Time to advance IVM queries in response to a single change                                                |
-| `zero_sync_ivm_conflict_rows_deleted`                | Counter       |      | Rows deleted because they conflicted with an added row                                                    |
-| `zero_sync_query_transformations`                    | Counter       |      | Number of query transformations performed                                                                 |
-| `zero_sync_query_transformation_time`                | Histogram     | s    | Time to transform custom queries via API server                                                           |
-| `zero_sync_query_transformation_hash_changes`        | Counter       |      | Times a query transformation hash changed                                                                 |
-| `zero_sync_query_transformation_no_ops`              | Counter       |      | Times a query transformation was a no-op                                                                  |
-| `zero_sync_query_row_set_signature_drifts`           | Counter       |      | Unchanged query rehydrations whose row-set signature differs from the CVR, forcing a config-version bump  |
-| `zero_sync_query_same_hash_rehydrations_forced_bump` | Counter       |      | Same-hash query rehydrations that force a config-version bump so changed rows are delivered               |
+| Metric                                                 | Type          | Unit | Description                                                                                               |
+| ------------------------------------------------------ | ------------- | ---- | --------------------------------------------------------------------------------------------------------- |
+| `zero_sync_max_protocol_version`                       | Gauge         |      | Highest sync protocol version seen from connecting clients                                                |
+| `zero_sync_active_clients`                             | UpDownCounter |      | Number of currently connected sync clients                                                                |
+| `zero_sync_active_client_groups`                       | Gauge         |      | Number of active ViewSyncerService instances in a syncer worker                                           |
+| `zero_sync_queries`                                    | Gauge         |      | Active IVM pipelines across all client groups in a syncer worker                                          |
+| `zero_sync_rows`                                       | Gauge         |      | CVR-tracked rows across all client groups in a syncer worker                                              |
+| `zero_sync_serving_lag`                                | Gauge         | ms   | Longest time locally ready replica changes have remained unserved across eligible active client groups    |
+| `zero_sync_serving_lag_excluding_api_wait`             | Gauge         | ms   | Longest serving lag among eligible client groups that are not waiting on the app's API server             |
+| `zero_sync_serving_lag_stats`                          | Gauge         | ms   | Distribution of serving lag across eligible active client groups                                          |
+| `zero_sync_serving_lagging_client_groups`              | Gauge         |      | Eligible active client groups with locally ready replica changes not yet served to clients                |
+| `zero_sync_serving_lagging_client_groups_awaiting_api` | Gauge         |      | Lagging eligible client groups waiting on the app's API server                                            |
+| `zero_sync_view_syncer_lag`                            | Histogram     | s    | Time from replica changes becoming ready to ViewSyncer output, sampled once per minute per eligible group |
+| `zero_sync_view_syncer_hydration`                      | Histogram     | s    | Time from a ViewSyncer query sync requiring hydration until output, per client group                      |
+| `zero_sync_e2e_serving_lag`                            | Histogram     | s    | Completion latency from the upstream transaction commit through ViewSyncer output                         |
+| `zero_sync_e2e_serving_lag_clamps`                     | Counter       |      | Negative end-to-end lag observations clamped to zero because the upstream clock was ahead                 |
+| `zero_sync_lock_wait_time`                             | Histogram     | s    | Time spent waiting to acquire the ViewSyncerService lock per operation                                    |
+| `zero_sync_pipeline_resets`                            | Counter       |      | Count of pipeline resets, labeled by `reason`                                                             |
+| `zero_sync_hydration`                                  | Counter       |      | Number of query hydrations                                                                                |
+| `zero_sync_hydration_time`                             | Histogram     | s    | Time to hydrate a query                                                                                   |
+| `zero_sync_advance_time`                               | Histogram     | s    | Time to advance all queries for a client group after applying a transaction                               |
+| `zero_sync_poke_time`                                  | Histogram     | s    | Time per poke transaction (excludes canceled/noop pokes)                                                  |
+| `zero_sync_poke_transactions`                          | Counter       |      | Count of poke transactions                                                                                |
+| `zero_sync_poke_rows`                                  | Counter       |      | Count of poked rows                                                                                       |
+| `zero_sync_cvr_load_attempts`                          | Counter       |      | CVR load attempts                                                                                         |
+| `zero_sync_cvr_load_duration`                          | Histogram     | s    | Time to load a CVR                                                                                        |
+| `zero_sync_cvr_flush_attempts`                         | Counter       |      | CVR flush attempts                                                                                        |
+| `zero_sync_cvr_flush_time`                             | Histogram     | s    | Time to flush a CVR transaction                                                                           |
+| `zero_sync_cvr_rows_flushed`                           | Counter       |      | Number of changed rows flushed to a CVR                                                                   |
+| `zero_sync_websocket_open_connections`                 | UpDownCounter |      | Open client WebSocket connections                                                                         |
+| `zero_sync_websocket_connection_attempts`              | Counter       |      | Client WebSocket connection attempts                                                                      |
+| `zero_sync_websocket_connection_successes`             | Counter       |      | Client WebSocket connections successfully initialized                                                     |
+| `zero_sync_websocket_connection_failures`              | Counter       |      | Client WebSocket connection attempts that failed before initialization                                    |
+| `zero_sync_websocket_errors`                           | Counter       |      | Client WebSocket error events                                                                             |
+| `zero_sync_ivm_advance_time`                           | Histogram     | s    | Time to advance IVM queries in response to a single change                                                |
+| `zero_sync_ivm_conflict_rows_deleted`                  | Counter       |      | Rows deleted because they conflicted with an added row                                                    |
+| `zero_sync_query_transformations`                      | Counter       |      | Number of query transformations performed                                                                 |
+| `zero_sync_query_transformation_time`                  | Histogram     | s    | Time to transform custom queries via API server                                                           |
+| `zero_sync_query_transformation_hash_changes`          | Counter       |      | Times a query transformation hash changed                                                                 |
+| `zero_sync_query_transformation_no_ops`                | Counter       |      | Times a query transformation was a no-op                                                                  |
+| `zero_sync_query_row_set_signature_drifts`             | Counter       |      | Unchanged query rehydrations whose row-set signature differs from the CVR, forcing a config-version bump  |
+| `zero_sync_query_same_hash_rehydrations_forced_bump`   | Counter       |      | Same-hash query rehydrations that force a config-version bump so changed rows are delivered               |
 
 Serving-lag metrics include only client groups with at least one connected client and a validated background connection context. Retained groups without an eligible connection do not contribute lag. A client group also does not accumulate serving lag for a transaction that does not affect its queries.
 

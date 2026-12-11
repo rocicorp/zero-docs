@@ -1,0 +1,98 @@
+---
+title: Zero 1.13
+description: High-Availability Replication
+---
+
+## Installation
+
+```bash
+npm install @rocicorp/zero@1.13
+```
+
+## Overview
+
+Zero 1.13 adds faster HA replication, automatic database certificate verification, and fixes for Postgres replication.
+
+## Features
+
+- [**High-availability & faster replication:**](/docs/self-host#high-availability-replication) Multiple replication-managers can now serve view-syncers at the same time using a local SQLite changelog. During a deployment, a replacement manager can catch up while the others keep serving. If a manager fails, view-syncers can reconnect to another.
+- [**Database TLS verification:**](/docs/connecting-to-postgres#tls) Zero now verifies database certificates and hostnames automatically for known Postgres providers, including RDS, Supabase, and Neon. New configuration options support private certificates and connections through proxies.
+- [**Database checks:**](/docs/connecting-to-postgres#checking-your-database) The new `zero-db-check` command checks database connections, TLS certificates, and replication setup, and returns a JSON report.
+- [**API wait diagnostics:**](/docs/otel#zerosync) New metrics help distinguish sync delays caused by your API from other delays. Zero also logs API calls that take two seconds or more, including retries.
+- [**Replication diagnostics:**](/docs/otel#replication-logs) Slow SQLite operations now include their SQL in the logs. Zero also warns about slow replica writes and records when transactions arrive, making replication delays easier to investigate.
+
+## Performance
+
+### End-to-End Sync Latency
+
+We benchmarked a discussion forum with 100 connected clients, each subscribed to three live queries over categories, threads, posts, and authors. The workload created 75 new posts per second, with each write also updating the post's thread and category.
+
+**Zero 1.13 reduced p95 end-to-end latency by about 20%**. This includes the time to finish the Postgres write, replicate the change, update query results, and send those results to the client.
+
+_The 1.12 benchmark comparison used local Postgres for the change DB, which has almost no network latency - you may see more improvement depending on your production topology._
+
+<BenchmarkComparisonChart
+  title="Postgres Write to Client Query Update"
+  description="Measured on M5 Pro. Lower is better."
+  previousLabel="Zero 1.12"
+  currentLabel="Zero 1.13"
+  unit="ms"
+  higherIsBetter={false}
+  precision={2}
+  valuePrecision={1}
+  height={180}
+  data={[
+    {
+      name: 'p95 e2e latency',
+      previous: 778.9,
+      current: 619.5
+    }
+  ]}
+/>
+
+## Fixes
+
+- [Multiline environment variables and CLI options, including PEM certificates, could be truncated at the first line.](https://github.com/rocicorp/mono/commit/b92a8feb4e86f63357aff37cd8035ab311140dca)
+- [Empty `and()` and `or()` conditions could generate invalid SQL in server-side queries.](https://github.com/rocicorp/mono/pull/6743) (thanks [@connormharris](https://github.com/connormharris)!)
+- [Zero clients could fail to start in Hermes and older browsers without `Promise.withResolvers`.](https://github.com/rocicorp/mono/commit/9145ebbf9)
+- [Server mutators could write strings incorrectly in Postgres `json[]` and `jsonb[]` columns.](https://github.com/rocicorp/mono/commit/6d1965f6c)
+- Key columns named `__proto__` could break [replication](https://github.com/rocicorp/mono/commit/fd695c201) and [mutations](https://github.com/rocicorp/mono/commit/27742c12c).
+- [Floats, dates, timestamps, and JSON arrays could have different values after initial sync than after later updates.](https://github.com/rocicorp/mono/commit/269403b7b)
+- [Time-zone offsets containing seconds could be replicated incorrectly.](https://github.com/rocicorp/mono/commit/c5da605b2)
+- [Attaching, detaching, or dropping a partition could leave stale rows in the replica.](https://github.com/rocicorp/mono/commit/6854f0d3b)
+- [Schema changes using `CASCADE` could leave dropped columns in the replica.](https://github.com/rocicorp/mono/commit/13bbb0892)
+- [Changes to tables without published columns could fail replication.](https://github.com/rocicorp/mono/commit/bb3de17a1)
+- Large rows could use excessive memory during [replication](https://github.com/rocicorp/mono/commit/ef01ebe30) and [catch-up](https://github.com/rocicorp/mono/commit/864d24abf).
+- Replica startup could fail when [Postgres could not export a large snapshot](https://github.com/rocicorp/mono/commit/1d37712e2) or [the replica supplying its backup disappeared](https://github.com/rocicorp/mono/commit/d1bfa20cd).
+- Replication could stall during [long replica setup](https://github.com/rocicorp/mono/commit/e47f7fb07) or after [backfill errors](https://github.com/rocicorp/mono/commit/503b77725).
+- [Slow Postgres connections could time out too quickly.](https://github.com/rocicorp/mono/commit/df45e090a) Each address now has five seconds to connect instead of 250 ms, within the same 30-second overall timeout.
+- [New client groups could fail with CVR databases originally created by Zero 0.22–0.24.](https://github.com/rocicorp/mono/commit/2565a5686)
+- Clients could fail to recover after [losing their saved schema](https://github.com/rocicorp/mono/commit/e43a549cc) or [an error while refreshing queries](https://github.com/rocicorp/mono/commit/8d47977e4).
+- [Updated SQLite to fix commit failures and incorrect reads of `-2^63`.](https://github.com/rocicorp/mono/commit/7ce9487f1)
+- Updated [the `ws` dependency](https://github.com/rocicorp/mono/commit/8077eb5f0) and [Docker runtime dependencies](https://github.com/rocicorp/mono/commit/80d5de2f4) to patched versions.
+
+## Breaking Changes
+
+### Replication Defaults
+
+High-availability replication is enabled by default, even with a single manager. Each manager uses its own replication slot and SQLite change log instead of the shared Postgres change DB.
+
+Before upgrading a self-hosted deployment:
+
+- Remove the [unsupported change-log flags](/docs/zero-cache-config#deprecated-flags).
+- Ensure `ZERO_LITESTREAM_BACKUP_URL` ends with `/`, for example `s3://acme-zero-backups/v1/`. All replication-managers should use the same folder URL.
+- Make sure your backup setup supports HA replication. HA backups require a [compatible Litestream v5 executable](/docs/zero-cache-config#litestream-v5-executable), which is included in the official Zero Docker image.
+- Allow local disk space for each manager's replica and change log, plus enough Postgres replication slots and WAL storage for managers that overlap during deployments.
+- Ensure your view-syncers connect to the replication-manager(s) using `ZERO_CHANGE_STREAMER_URI` (and optionally add a load balancer for HA configurations).
+
+To get failover, run at least two replication-managers, each with its own local replica storage. See [High Availability Replication](/docs/self-host#high-availability-replication) for the deployment requirements.
+
+After upgrading, you can retire a dedicated change DB. Keep databases shared with upstream data or CVRs. To switch back, follow the [rollback instructions](/docs/self-host#rolling-back-high-availability-replication).
+
+To keep a non-HA deployment, follow [Legacy Replication](/docs/self-host#legacy-replication). Litestream v0.3.x backups and restores are deprecated; to retain them, apply the [legacy backup configuration](/docs/self-host#keeping-legacy-backups-and-restores) before upgrading.
+
+### Database Certificates
+
+Connections to known hosted Postgres providers now verify TLS certificates and hostnames by default. A connection that previously worked without verification may fail after upgrading.
+
+Use [`zero-db-check`](/docs/connecting-to-postgres#checking-your-database) with your deployment's database settings before rolling out the upgrade. See [Database TLS](/docs/connecting-to-postgres#tls) for certificate and proxy configuration.

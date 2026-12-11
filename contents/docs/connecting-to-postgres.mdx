@@ -20,6 +20,20 @@ Here are some common Postgres options and what we know about their support level
 | Render                   | ⚠️&nbsp;&nbsp;See [notes below](#render)                   |
 | Heroku                   | 🤷‍♂️&nbsp;&nbsp;No [event triggers](#event-triggers)         |
 
+## Checking Your Database
+
+Use `zero-db-check`, included in `@rocicorp/zero`, to check database connections, TLS certificates, and replication setup.
+
+Run it with the same database and TLS settings you use for `zero-cache`:
+
+```bash
+npx zero-db-check
+```
+
+It checks `ZERO_UPSTREAM_DB` and `ZERO_CVR_DB`, using the upstream database for both if `ZERO_CVR_DB` is unset. Upstream checks include replication connections, snapshot export, publications, and event triggers.
+
+The command writes a JSON report to stdout and logs to stderr. Inspect the report for failed checks. Replication probes use temporary replication slots and transactions that are rolled back.
+
 ## Event Triggers
 
 Zero uses Postgres “[Event Triggers](https://www.postgresql.org/docs/current/sql-createeventtrigger.html)” when possible to implement high-quality, efficient [schema migration](/docs/schema#schema-changes).
@@ -29,6 +43,52 @@ Some hosted Postgres providers don't provide access to Event Triggers.
 Zero still works out of the box with these providers, but for correctness, any schema change triggers a full reset of all server-side and client-side state. For small databases (< 10GB) this can be OK, but for bigger databases you should either [manually tell Zero about the schema change](#schema-change-hooks) or choose a provider with event trigger support.
 
 ## Configuration
+
+### TLS
+
+By default, `zero-cache` verifies the TLS certificate and hostname when connecting to a known hosted Postgres provider:
+
+- Amazon RDS and Aurora, including GovCloud, China, and European Sovereign Cloud.
+- Supabase direct connections and poolers.
+- Neon, PlanetScale, Azure Database for PostgreSQL, and Render.
+
+Zero recognizes these providers by their database hostnames and includes their root certificates where needed. Connections through custom DNS names, IP addresses, or tunnels need explicit verification settings.
+
+For other hosts, the connection URL's `sslmode` controls TLS. Use `sslmode=verify-full` to require a valid certificate and matching hostname. `sslmode=require` encrypts the connection, but by itself does not verify the certificate for an unrecognized host.
+
+#### Private Certificates and Proxies
+
+For a database with a private CA, set the path to its root certificate:
+
+```sh
+ZERO_UPSTREAM_TLS_CA=/etc/zero/postgres-ca.pem
+```
+
+You can also supply the PEM certificate directly. Zero trusts it in addition to Node's default CAs and any known provider's CAs.
+
+If you connect through a proxy or tunnel that passes TLS through, set the hostname from the database's certificate:
+
+```sh
+ZERO_UPSTREAM_TLS_SERVERNAME=db.example.com
+```
+
+Zero uses this name to verify the certificate and as the TLS server name (SNI). Setting either option enables verification.
+
+Use `ZERO_CVR_TLS_CA` and `ZERO_CVR_TLS_SERVERNAME` for the CVR database, or `ZERO_CHANGE_TLS_CA` and `ZERO_CHANGE_TLS_SERVERNAME` for the legacy change database. Settings are shared by connections to the same host and port, even if the database names differ. Conflicting settings for the same host and port cause a startup error.
+
+#### Verification Modes
+
+[`ZERO_DB_TLS_VERIFY`](/docs/zero-cache-config#db-tls-verify) controls automatic verification:
+
+| Mode                | Behavior                                                                  |
+| ------------------- | ------------------------------------------------------------------------- |
+| `enforce` (default) | Verify known provider hosts and log certificate checks at startup.        |
+| `log`               | Keep the URL's connection behavior and log certificate checks at startup. |
+| `off`               | Keep the URL's connection behavior and skip startup certificate checks.   |
+
+In every mode, `sslmode=verify-full` or `verify-ca`, a configured CA, or a configured server name requires verification. Explicit `sslmode=no-verify` uses TLS without verification, and `sslmode=disable` uses plaintext; these URL settings take precedence.
+
+If a connection fails verification, check the certificate, CA, and hostname. To check an existing deployment before enabling automatic verification, use `log` mode and inspect the startup logs.
 
 ### WAL Level
 
@@ -59,7 +119,7 @@ psql -c 'SHOW wal_level'
 
 ### Change Database Stall Detection
 
-`zero-cache` monitors operations against `ZERO_CHANGE_DB` so it can recover when a proxy or network failure leaves a half-open connection and a query that never completes. It treats completed operations and batches as progress. If an operation makes no progress within the timeout, `zero-cache` stops so its process supervisor can restart it.
+In [legacy replication mode](/docs/self-host#legacy-replication), `zero-cache` monitors operations against `ZERO_CHANGE_DB` so it can recover when a proxy or network failure leaves a half-open connection and a query that never completes. It treats completed operations and batches as progress. If an operation makes no progress within the timeout, `zero-cache` stops so its process supervisor can restart it.
 
 This differs from Postgres's `statement_timeout`: it also handles pathological cases where Postgres considers a connection idle but never returns a response. The default no-progress timeout is 30 seconds. Periodically monitored operations can be detected between one and two timeout intervals after their last progress.
 
@@ -95,7 +155,7 @@ Change `max_connections` to at least 100. The default is 25, which is too low fo
 
 #### Pooling
 
-Make sure to only use a direct connection for the `ZERO_UPSTREAM_DB`, and use pooled URLs for `ZERO_CVR_DB`, `ZERO_CHANGE_DB`, and your API (see [Deployment](/docs/self-host)).
+Use a direct connection for `ZERO_UPSTREAM_DB` and pooled URLs for `ZERO_CVR_DB` and your API. If you use legacy replication, also use a pooled URL for `ZERO_CHANGE_DB`. See [Self-Hosting Zero](/docs/self-host).
 
 #### High Availability
 
@@ -144,7 +204,7 @@ fi
 ```
 
 <Note type="note" emoji="🤔" heading="Why so many slots?">
-Zero only uses a few slots at a time. We register the full `a–z` range with PlanetScale out of conservatism to cover potential issues where a slot doesn't get cleaned up. It also prepares us for potential future Zero versions where multiple replication-managers can run in parallel.
+Zero uses one slot per running replication-manager, plus temporary slots during replacement. Registering the full `a–z` range covers additional managers and slots awaiting cleanup.
 
 Registrations don't cost anything if there is no actual slot with the same name.
 
@@ -184,7 +244,7 @@ Also, some publication operations (like `FOR TABLES IN SCHEMA ...` / `FOR ALL TA
 
 #### Pooling
 
-You should use Fly's pgBouncer endpoint for `ZERO_CVR_DB` and `ZERO_CHANGE_DB`.
+Use Fly's pgBouncer endpoint for `ZERO_CVR_DB` and, if you use legacy replication, `ZERO_CHANGE_DB`.
 
 ### Supabase
 
@@ -200,7 +260,7 @@ Zero must use the "Direct Connection" string:
 
 This is because Zero sets up a logical replication slot, which is only supported with a direct connection.
 
-For `ZERO_CVR_DB` and `ZERO_CHANGE_DB`, prefer Supabase's **session** pooler. The transaction pooler can break prepared statements and cause errors like `26000 prepared statement ... does not exist`.
+For `ZERO_CVR_DB` and the legacy `ZERO_CHANGE_DB`, prefer Supabase's **session** pooler. The transaction pooler can break prepared statements and cause errors like `26000 prepared statement ... does not exist`.
 
 #### Publication Changes
 

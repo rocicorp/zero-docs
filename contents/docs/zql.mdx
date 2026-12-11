@@ -468,6 +468,18 @@ export const queries = defineQueries({
 
 When a mutator adds or removes related rows, a relationship's count, sum, or average updates right away, as long as the relationship doesn't go through a junction table or use `limit()`, `start()`, or `whereExists()`. Other aggregates update once the server has run the mutation. Inside a mutator, `tx.run()` reads an aggregate's synced value if the app also syncs that query, and otherwise computes it from the rows on the client, which can be fewer than the server has.
 
+### JSON Path Aggregates
+
+`sum()`, `avg()`, `min()`, and `max()` can aggregate values at a path inside a JSON column:
+
+```ts
+zql.issue.min(({json}) => json('metadata', 'priority'))
+```
+
+`sum()` and `avg()` use only numbers. `min()` and `max()` use strings and numbers, with **strings ordered before numbers**. For a path containing `10`, `20`, and `"30"`, `min()` returns `"30"` and `max()` returns `20`.
+
+Strings are compared by their UTF-8 bytes, regardless of the Postgres database's locale. Missing paths, nulls, booleans, objects, and arrays are skipped. If no values qualify, the result is `null`.
+
 ### Distinct
 
 `distinct()` returns one row for each distinct combination of the columns you name, as SQL's `SELECT DISTINCT` does. The rows have only those columns. Following it with `count()` counts the combinations instead:

@@ -2,28 +2,25 @@
 title: Self-Hosting Zero
 ---
 
-To self-host Zero, you will need to deploy zero-cache, a Postgres database, your frontend, and your API server.
+To self-host Zero, deploy zero-cache, a Postgres database, your frontend, and an API server for your [queries](/docs/queries#server-setup) and [mutators](/docs/mutators#server-setup).
 
 Zero-cache is made up of two main components:
 
-1. One or more _view-syncers_: serving client queries using a SQLite replica.
-2. One _replication-manager_: bridge between the Postgres replication stream and view-syncers.
+1. One or more _view-syncers_, which serve client queries from a SQLite replica.
+2. One or more _replication-managers_, which replicate Postgres changes to the view-syncers.
 
 These components have the following characteristics:
 
-|                       | Replication Manager         | View Syncer          |
-| --------------------- | --------------------------- | -------------------- |
-| Owns replication slot | ✅                          | ❌                   |
-| Serves client queries | ❌                          | ✅                   |
-| Backs up replica      | ✅ (required in multi-node) | ❌                   |
-| Restores from backup  | Optional                    | Required             |
-| Subscribes to changes | N/A (produces)              | ✅                   |
-| CVR management        | ❌                          | ✅                   |
-| Number deployed       | 1                           | N (horizontal scale) |
+|                       | Replication Manager         | View Syncer |
+| --------------------- | --------------------------- | ----------- |
+| Owns replication slot | ✅                          | ❌          |
+| Serves client queries | ❌                          | ✅          |
+| Backs up replica      | ✅ (required in multi-node) | ❌          |
+| Restores from backup  | Optional                    | Required    |
+| Subscribes to changes | N/A (produces)              | ✅          |
+| CVR management        | ❌                          | ✅          |
 
-You will also need to deploy a Postgres database, your frontend, and your API server for the [query](/docs/queries#server-setup) and [mutate](/docs/mutators#server-setup) endpoints.
-
-Before setting up Postgres, read [Connecting to Postgres](/docs/connecting-to-postgres) for provider-specific notes.
+Before setting up Postgres, read [Connecting to Postgres](/docs/connecting-to-postgres) for provider-specific requirements and [TLS settings](/docs/connecting-to-postgres#tls).
 
 ## Docker Images
 
@@ -66,9 +63,6 @@ services:
       # Used for storing client view records
       # Use a pooler in production
       ZERO_CVR_DB: postgres://postgres:pass@upstream-db:5432/zero
-      # Used for storing recent replication log entries
-      # Use a pooler in production
-      ZERO_CHANGE_DB: postgres://postgres:pass@upstream-db:5432/zero
       # Path to the SQLite replica
       ZERO_REPLICA_FILE: /data/replica.db
       # Password used to access the inspector and /statz
@@ -125,7 +119,6 @@ kill_timeout = 300
 [env]
   ZERO_UPSTREAM_DB = "postgresql://postgres:pass@db.internal:5432/zero"
   ZERO_CVR_DB = "postgresql://postgres:pass@pgbouncer.internal:5432/zero"
-  ZERO_CHANGE_DB = "postgresql://postgres:pass@pgbouncer.internal:5432/zero"
   ZERO_ADMIN_PASSWORD = "pickanewpassword"
   ZERO_QUERY_URL = "https://api.example.com/api/zero/query"
   ZERO_MUTATE_URL = "https://api.example.com/api/zero/mutate"
@@ -162,8 +155,6 @@ export default $config({
         ZERO_UPSTREAM_DB:
           'postgresql://postgres:pass@postgres:5432/zero',
         ZERO_CVR_DB:
-          'postgresql://postgres:pass@pgbouncer:5432/zero',
-        ZERO_CHANGE_DB:
           'postgresql://postgres:pass@pgbouncer:5432/zero',
         ZERO_ADMIN_PASSWORD: 'pickanewpassword',
         ZERO_QUERY_URL:
@@ -231,8 +222,6 @@ spec:
               value: postgresql://postgres:pass@postgres:5432/zero
             - name: ZERO_CVR_DB
               value: postgresql://postgres:pass@pgbouncer:5432/zero
-            - name: ZERO_CHANGE_DB
-              value: postgresql://postgres:pass@pgbouncer:5432/zero
             - name: ZERO_ADMIN_PASSWORD
               value: pickanewpassword
             - name: ZERO_QUERY_URL
@@ -290,6 +279,8 @@ These snippets only show the zero-cache side of the deployment. The API behind `
 
 Once you reach the limits of the single-node deployment, you can split zero-cache into a multi-node topology. This is more expensive to run, but it gives you more flexibility and scalability.
 
+[High-availability replication](#high-availability-replication) lets you run several replication-managers as well as several view-syncers.
+
 <ImageLightbox
   src="/images/deployment/multi-node.svg"
   invert="light"
@@ -320,12 +311,11 @@ services:
     environment:
       ZERO_UPSTREAM_DB: postgres://postgres:pass@upstream-db:5432/zero
       ZERO_CVR_DB: postgres://postgres:pass@upstream-db:5432/zero
-      ZERO_CHANGE_DB: postgres://postgres:pass@upstream-db:5432/zero
       ZERO_REPLICA_FILE: /data/replica.db
       ZERO_ADMIN_PASSWORD: pickanewpassword
       ZERO_CHANGE_STREAMER_SECRET: pickanewsecret
       ZERO_NUM_SYNC_WORKERS: 0
-      ZERO_LITESTREAM_BACKUP_URL: s3://acme-zero-backups/v1
+      ZERO_LITESTREAM_BACKUP_URL: s3://acme-zero-backups/v1/
     volumes:
       - replication-manager-data:/data
     healthcheck:
@@ -344,7 +334,6 @@ services:
     environment:
       ZERO_UPSTREAM_DB: postgres://postgres:pass@upstream-db:5432/zero
       ZERO_CVR_DB: postgres://postgres:pass@upstream-db:5432/zero
-      ZERO_CHANGE_DB: postgres://postgres:pass@upstream-db:5432/zero
       ZERO_REPLICA_FILE: /data/replica.db
       ZERO_ADMIN_PASSWORD: pickanewpassword
       ZERO_QUERY_URL: https://api.example.com/api/zero/query
@@ -404,12 +393,11 @@ kill_timeout = 300
 [env]
   ZERO_UPSTREAM_DB = "postgresql://postgres:pass@db.internal:5432/zero"
   ZERO_CVR_DB = "postgresql://postgres:pass@pgbouncer.internal:5432/zero"
-  ZERO_CHANGE_DB = "postgresql://postgres:pass@pgbouncer.internal:5432/zero"
   ZERO_ADMIN_PASSWORD = "pickanewpassword"
   ZERO_CHANGE_STREAMER_SECRET = "pickanewsecret"
   ZERO_REPLICA_FILE = "/data/replica.db"
   ZERO_NUM_SYNC_WORKERS = "0"
-  ZERO_LITESTREAM_BACKUP_URL = "s3://acme-zero-backups/v1"
+  ZERO_LITESTREAM_BACKUP_URL = "s3://acme-zero-backups/v1/"
 
 # view-syncer/fly.toml
 app = "zero-view-syncer"
@@ -443,7 +431,6 @@ kill_timeout = 300
 [env]
   ZERO_UPSTREAM_DB = "postgresql://postgres:pass@db.internal:5432/zero"
   ZERO_CVR_DB = "postgresql://postgres:pass@pgbouncer.internal:5432/zero"
-  ZERO_CHANGE_DB = "postgresql://postgres:pass@pgbouncer.internal:5432/zero"
   ZERO_ADMIN_PASSWORD = "pickanewpassword"
   ZERO_QUERY_URL = "https://api.example.com/api/zero/query"
   ZERO_MUTATE_URL = "https://api.example.com/api/zero/mutate"
@@ -477,8 +464,6 @@ export default $config({
         'postgresql://postgres:pass@postgres:5432/zero',
       ZERO_CVR_DB:
         'postgresql://postgres:pass@pgbouncer:5432/zero',
-      ZERO_CHANGE_DB:
-        'postgresql://postgres:pass@pgbouncer:5432/zero',
       ZERO_ADMIN_PASSWORD: 'pickanewpassword',
       ZERO_CHANGE_STREAMER_SECRET: 'pickanewsecret',
       ZERO_REPLICA_FILE: 'replica.db'
@@ -494,7 +479,7 @@ export default $config({
         environment: {
           ...commonEnv,
           ZERO_NUM_SYNC_WORKERS: '0',
-          ZERO_LITESTREAM_BACKUP_URL: `s3://${backups.name}/v1`
+          ZERO_LITESTREAM_BACKUP_URL: `s3://${backups.name}/v1/`
         },
         health: {
           command: [
@@ -585,7 +570,7 @@ kind: Deployment
 metadata:
   name: replication-manager
 spec:
-  replicas: 1
+  replicas: 2
   selector:
     matchLabels:
       app: replication-manager
@@ -606,8 +591,6 @@ spec:
               value: postgresql://postgres:pass@postgres:5432/zero
             - name: ZERO_CVR_DB
               value: postgresql://postgres:pass@pgbouncer:5432/zero
-            - name: ZERO_CHANGE_DB
-              value: postgresql://postgres:pass@pgbouncer:5432/zero
             - name: ZERO_ADMIN_PASSWORD
               value: pickanewpassword
             - name: ZERO_CHANGE_STREAMER_SECRET
@@ -617,7 +600,7 @@ spec:
             - name: ZERO_NUM_SYNC_WORKERS
               value: '0'
             - name: ZERO_LITESTREAM_BACKUP_URL
-              value: s3://acme-zero-backups/v1
+              value: s3://acme-zero-backups/v1/
           volumeMounts:
             - name: data
               mountPath: /data
@@ -680,8 +663,6 @@ spec:
               value: postgresql://postgres:pass@postgres:5432/zero
             - name: ZERO_CVR_DB
               value: postgresql://postgres:pass@pgbouncer:5432/zero
-            - name: ZERO_CHANGE_DB
-              value: postgresql://postgres:pass@pgbouncer:5432/zero
             - name: ZERO_ADMIN_PASSWORD
               value: pickanewpassword
             - name: ZERO_QUERY_URL
@@ -740,7 +721,7 @@ spec:
 
 </CodeGroup>
 
-In multi-node deployments, keep `ZERO_LITESTREAM_BACKUP_URL` on the `replication-manager` only and point it at an AWS S3 bucket. If you enable [Litestream v5 backups](/docs/zero-cache-config#litestream-backup-using-v5), end the URL with `/`, for example `s3://acme-zero-backups/v1/`.
+In multi-node deployments, set `ZERO_LITESTREAM_BACKUP_URL` on each replication-manager and point them at the same backup folder, for example `s3://acme-zero-backups/v1/`. End the URL with `/`. View-syncers obtain backup information from the replication-manager.
 
 The view-syncers in the multi-node topology can be horizontally scaled as needed.
 
@@ -749,12 +730,42 @@ For example, Docker Compose uses `healthcheck.start_period`, Fly.io uses `grace_
 
 Likewise, during deploys, give `zero-cache`, `replication-manager`, and `view-syncer` a generous shutdown grace period so they can finish cleanup and drain websocket connections.
 
+### High Availability Replication
+
+[High-availability replication](/docs/zero-cache-config#upstream-pg-high-availability-replication) lets multiple replication-managers serve view-syncers at once. If one fails or is replaced, view-syncers can reconnect to another.
+
+The feature is enabled by default. To benefit from it:
+
+1. Run at least two replication-managers in separate failure domains, such as availability zones.
+2. Use the same upstream database, app ID, publications, change-streamer secret, and backup folder on all of them. Set [`ZERO_LITESTREAM_BACKUP_URL`](/docs/zero-cache-config#litestream-backup-url) to a folder URL ending in `/`, such as `s3://acme-zero-backups/v1/`. Each manager writes to its own subfolder. Without the trailing slash, backups are placed alongside `v1` rather than inside it.
+3. Give each manager its own local replica storage, with enough disk space for both the replica and its SQLite change log. Managers must not share writable SQLite files. The Kubernetes example uses a separate `emptyDir` per pod; the Compose example needs a separate volume for each manager.
+4. Set `ZERO_CHANGE_STREAMER_URI` on view-syncers to a private endpoint that routes to healthy managers. The load balancer must support WebSockets. Use `/` for readiness checks and `/keepalive` for liveness checks.
+5. Allow enough Postgres replication slots and WAL storage for all managers, including temporary replacements.
+
+Each manager uses its own replication slot and stores replication changes in SQLite. A new manager restores a backup and catches up while the others keep serving. This mode does not use the Postgres change DB.
+
+When upgrading a deployment that uses `ZERO_CHANGE_STREAMER_MODE=discover`, replace it with `ZERO_CHANGE_STREAMER_URI` on each view-syncer. HA mode does not support automatic discovery. To keep a non-HA deployment, see [Legacy Replication](#legacy-replication).
+
+Backups require Litestream v5. The official Zero image includes it; other installations must set [`ZERO_LITESTREAM_EXECUTABLE_V5`](/docs/zero-cache-config#litestream-v5-executable).
+
+Postgres-server failover needs its own configuration. See the [provider-specific guidance](/docs/connecting-to-postgres#provider-specific-notes).
+
 ## Replica Lifecycle
 
 Zero-cache is backed by a SQLite replica of your database. The SQLite replica
 uses upstream Postgres as the source of truth. If the replica is missing or a
 litestream restore fails, the replication-manager will resync the replica from
 upstream on the next start.
+
+### Rebuilding Affected Replicas
+
+Some replication fixes require rebuilding affected replicas from Postgres. Rebuild an existing replica if it contains:
+
+- Timestamp keys just before 1970 or date keys in years 1–99 that were stored incorrectly during replication.
+- `float4` keys or timestamp keys affected by precision errors during initial sync.
+- Rows merged because an unpublished generated column was omitted from a composite primary key.
+
+Upgrading does not repair these stored values, and restoring the same backup preserves the incorrect data. Let pending client mutations reach the server, then follow [Rebuilding from Postgres](/docs/debug/replication#rebuilding-from-postgres).
 
 ## Performance
 
@@ -813,7 +824,7 @@ If you are seeing a lot of Rehome errors, you may need to enable sticky sessions
 
 Zero supports zero-downtime updates by rolling out changes in the following order:
 
-1. Upgrade replication-manager and wait for it to start up.
+1. Roll out the replication-managers and wait for them to become ready.
 2. Upgrade view-syncers (if they come up before the replication-manager, they'll sit in retry loops until the manager is updated).
 3. Update the API servers (your mutate and query endpoints).
 4. Update client(s).
@@ -851,3 +862,47 @@ To upgrade Zero to a new major version, first deploy the new zero-cache, then th
 ### Configuration
 
 The zero-cache image is configured via environment variables. See [zero-cache Config](/docs/zero-cache-config) for available options.
+
+## Legacy Replication
+
+Legacy replication uses one replication-manager and stores replication changes in the Postgres [change DB](/docs/zero-cache-config#change-db). It still supports multiple view-syncers.
+
+To keep this mode when upgrading, set `ZERO_UPSTREAM_PG_HIGH_AVAILABILITY_REPLICATION=false` on every node. Keep access to `ZERO_CHANGE_DB`, which defaults to the upstream database. V5 backups, V5 restores, and slot-per-replica can stay enabled.
+
+If your deployment has already used HA replication, follow [Rolling Back High Availability Replication](#rolling-back-high-availability-replication) first.
+
+### Keeping Legacy Backups and Restores
+
+Litestream v0.3.x backups and restores are deprecated. To keep an existing V3 backup setup, set all four options on every node before upgrading:
+
+```sh
+ZERO_UPSTREAM_PG_HIGH_AVAILABILITY_REPLICATION=false
+ZERO_UPSTREAM_PG_REPLICATION_SLOT_PER_REPLICA=false
+ZERO_LITESTREAM_RESTORE_USING_V5=false
+ZERO_LITESTREAM_BACKUP_USING_V5=false
+```
+
+Keep the existing backup URL, storage credentials, and change DB configuration. The official Zero image includes the V3 executable and YAML configuration. Other installations must set [`ZERO_LITESTREAM_EXECUTABLE`](/docs/zero-cache-config#litestream-executable) and [`ZERO_LITESTREAM_CONFIG_PATH`](/docs/zero-cache-config#litestream-config-path) to Rocicorp's compatible v0.3.x executable and configuration.
+
+V5 can restore unencrypted V3 backups, so those deployments can keep `ZERO_LITESTREAM_RESTORE_USING_V5=true`. Age-encrypted V3 backups require the legacy restore path. V3 cannot restore V5 backups.
+
+### Rolling Back High Availability Replication
+
+To return an HA deployment to legacy replication with one manager:
+
+1. Roll back clients and API servers as needed, then view-syncers.
+2. Configure one replacement replication-manager with:
+
+   ```text
+   ZERO_UPSTREAM_PG_HIGH_AVAILABILITY_REPLICATION=false
+   ZERO_UPSTREAM_PG_REPLICATION_SLOT_PER_REPLICA=true
+   ZERO_LITESTREAM_RESTORE_USING_V5=true
+   ZERO_LITESTREAM_BACKUP_USING_V5=true
+   ```
+
+3. Keep the same backup folder, storage credentials, and app configuration. Restore access to a writable `ZERO_CHANGE_DB`, or the upstream database if that setting was unset.
+4. Wait for the replacement to restore its backup and become ready. Verify that writes made during HA replication and new test writes reach the replacement, then retire the HA managers.
+
+HA does not update the Postgres change log. With a usable V5 backup and replication slot, Zero can rebuild its state without a full resync—even into an empty change DB.
+
+Keep slot-per-replica enabled during rollback. On 1.11, enable it explicitly. Disabling it before rollback completes can skip changes without triggering a resync.

@@ -27,9 +27,7 @@ Zero 1.13 adds high-availability replication, automatic database certificate ver
 
 We benchmarked a discussion forum with 100 connected clients, each subscribed to three live queries over categories, threads, posts, and authors. The workload created 75 new posts per second, with each write also updating the post's thread and category.
 
-We measured **end-to-end latency from the timestamp recorded during a Postgres write to the client subscription callback that observed the change**. This includes transaction completion, replication, query updates, and delivery to the client.
-
-At the same write rate, Zero 1.13 reduced **p95 end-to-end latency by about 20%** compared with Zero 1.12 in this workload.
+**Zero 1.13 reduced p95 end-to-end latency by about 20%**. This includes the time to finish the Postgres write, replicate the change, update query results, and send those results to the client.
 
 <BenchmarkComparisonChart
   title="Postgres Write to Client Query Update"
@@ -43,10 +41,10 @@ At the same write rate, Zero 1.13 reduced **p95 end-to-end latency by about 20%*
   height={180}
   data={[
     {
-      name: 'p95 end-to-end latency',
+      name: "p95 end-to-end latency",
       previous: 778.9,
-      current: 619.5
-    }
+      current: 619.5,
+    },
   ]}
 />
 

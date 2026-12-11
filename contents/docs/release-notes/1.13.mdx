@@ -23,12 +23,16 @@ Zero 1.13 adds high-availability replication, automatic database certificate ver
 
 ## Performance
 
-### Syncing Changes
+### End-to-End Sync Latency
 
-In a benchmark with 100 clients watching discussion threads and posts, Zero 1.13 reduced p95 sync latency by about **20%** at 75 new posts per second.
+We benchmarked a discussion forum with 100 connected clients, each subscribed to three live queries over categories, threads, posts, and authors. The workload created 75 new posts per second, with each write also updating the post's thread and category.
+
+We measured **end-to-end latency from the timestamp recorded during a Postgres write to the client subscription callback that observed the change**. This includes transaction completion, replication, query updates, and delivery to the client.
+
+At the same write rate, Zero 1.13 reduced **p95 end-to-end latency by about 20%** compared with Zero 1.12 in this workload.
 
 <BenchmarkComparisonChart
-  title="Discussion Threads and Posts"
+  title="Postgres Write to Client Query Update"
   description="Measured on M5 Pro. Lower is better."
   previousLabel="Zero 1.12"
   currentLabel="Zero 1.13"
@@ -39,7 +43,7 @@ In a benchmark with 100 clients watching discussion threads and posts, Zero 1.13
   height={180}
   data={[
     {
-      name: 'p95 sync latency',
+      name: 'p95 end-to-end latency',
       previous: 778.9,
       current: 619.5
     }

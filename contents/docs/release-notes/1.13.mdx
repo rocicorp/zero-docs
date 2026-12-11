@@ -43,10 +43,10 @@ _The 1.12 benchmark comparison used local Postgres for the change DB, which has 
   height={180}
   data={[
     {
-      name: "p95 e2e latency",
+      name: 'p95 e2e latency',
       previous: 778.9,
-      current: 619.5,
-    },
+      current: 619.5
+    }
   ]}
 />
 
@@ -87,7 +87,7 @@ Before upgrading a self-hosted deployment:
 
 To get failover, run at least two replication-managers, each with its own local replica storage. See [High Availability Replication](/docs/self-host#high-availability-replication) for the deployment requirements.
 
-**Once you successfully roll out 1.13, you can retire your Postgres change DB.**
+After upgrading, you can retire a dedicated change DB. Keep databases shared with upstream data or CVRs. To switch back, follow the [rollback instructions](/docs/self-host#rolling-back-high-availability-replication).
 
 To keep a non-HA deployment, follow [Legacy Replication](/docs/self-host#legacy-replication). Litestream v0.3.x backups and restores are deprecated; to retain them, apply the [legacy backup configuration](/docs/self-host#keeping-legacy-backups-and-restores) before upgrading.
 

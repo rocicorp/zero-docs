@@ -900,9 +900,9 @@ To return an HA deployment to legacy replication with one manager:
    ZERO_LITESTREAM_BACKUP_USING_V5=true
    ```
 
-3. Keep the same backup folder and app configuration. Restore access to `ZERO_CHANGE_DB`, or the upstream database if that setting was unset.
-4. Wait for the replacement to restore its backup and become ready, then retire the HA managers.
+3. Keep the same backup folder, storage credentials, and app configuration. Restore access to a writable `ZERO_CHANGE_DB`, or the upstream database if that setting was unset.
+4. Wait for the replacement to restore its backup and become ready. Verify that writes made during HA replication and new test writes reach the replacement, then retire the HA managers.
 
-HA mode does not maintain the Postgres change log, so the replacement rebuilds it from the backup. Keep slot-per-replica and V5 backups enabled during this transition. Disabling slot-per-replica at the same time can require a full resync.
+HA does not update the Postgres change log. With a usable V5 backup and replication slot, Zero can rebuild its state without a full resync—even into an empty change DB.
 
-Rolling back to an older Zero version that does not understand replica-specific backup paths can also require a full resync.
+Keep slot-per-replica enabled during rollback. On 1.11, enable it explicitly. Disabling it before rollback completes can skip changes without triggering a resync.

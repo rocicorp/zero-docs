@@ -11,7 +11,7 @@ npm install @rocicorp/zero@1.13
 
 ## Overview
 
-Zero 1.13 adds fast HA replication, automatic database certificate verification, and fixes for Postgres replication.
+Zero 1.13 adds faster HA replication, automatic database certificate verification, and fixes for Postgres replication.
 
 ## Features
 
@@ -29,7 +29,7 @@ We benchmarked a discussion forum with 100 connected clients, each subscribed to
 
 **Zero 1.13 reduced p95 end-to-end latency by about 20%**. This includes the time to finish the Postgres write, replicate the change, update query results, and send those results to the client.
 
-_The 1.12 benchmark comparison used local Postgres for the changelog, which has almost no network latency - you may see more improvement depending on your production topology._
+_The 1.12 benchmark comparison used local Postgres for the change DB, which has almost no network latency - you may see more improvement depending on your production topology._
 
 <BenchmarkComparisonChart
   title="Postgres Write to Client Query Update"

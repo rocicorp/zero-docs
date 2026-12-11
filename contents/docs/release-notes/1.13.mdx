@@ -15,7 +15,7 @@ Zero 1.13 adds high-availability replication, automatic database certificate ver
 
 ## Features
 
-- [**High-availability replication:**](/docs/self-host#high-availability-replication) Multiple replication-managers can now serve view-syncers at the same time. During a deployment, a replacement manager can catch up while the others keep serving. If a manager fails, view-syncers can reconnect to another.
+- [**High-availability & faster replication:**](/docs/self-host#high-availability-replication) Multiple replication-managers can now serve view-syncers at the same time using a local SQLite changelog. During a deployment, a replacement manager can catch up while the others keep serving. If a manager fails, view-syncers can reconnect to another.
 - [**Database TLS verification:**](/docs/connecting-to-postgres#tls) Zero now verifies database certificates and hostnames automatically for known Postgres providers, including RDS, Supabase, and Neon. New configuration options support private certificates and connections through proxies.
 - [**Database checks:**](/docs/connecting-to-postgres#checking-your-database) The new `zero-db-check` command checks database connections, TLS certificates, and replication setup, and returns a JSON report.
 - [**API wait diagnostics:**](/docs/otel#zerosync) New metrics help distinguish sync delays caused by your API from other delays. Zero also logs API calls that take two seconds or more, including retries.
@@ -28,6 +28,8 @@ Zero 1.13 adds high-availability replication, automatic database certificate ver
 We benchmarked a discussion forum with 100 connected clients, each subscribed to three live queries over categories, threads, posts, and authors. The workload created 75 new posts per second, with each write also updating the post's thread and category.
 
 **Zero 1.13 reduced p95 end-to-end latency by about 20%**. This includes the time to finish the Postgres write, replicate the change, update query results, and send those results to the client.
+
+_The 1.12 benchmark comparison used local Postgres for the changelog, which has almost no network latency - you may see more improvement depending on your production topology._
 
 <BenchmarkComparisonChart
   title="Postgres Write to Client Query Update"

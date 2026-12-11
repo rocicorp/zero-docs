@@ -11,7 +11,7 @@ npm install @rocicorp/zero@1.13
 
 ## Overview
 
-Zero 1.13 adds high-availability replication, automatic database certificate verification, and fixes for Postgres replication.
+Zero 1.13 adds fast HA replication, automatic database certificate verification, and fixes for Postgres replication.
 
 ## Features
 
@@ -43,10 +43,10 @@ _The 1.12 benchmark comparison used local Postgres for the changelog, which has 
   height={180}
   data={[
     {
-      name: "p95 end-to-end latency",
+      name: 'p95 end-to-end latency',
       previous: 778.9,
-      current: 619.5,
-    },
+      current: 619.5
+    }
   ]}
 />
 
@@ -79,13 +79,15 @@ High-availability replication is enabled by default, even with a single manager.
 
 Before upgrading a self-hosted deployment:
 
-- Configure view-syncers to connect to a replication-manager or private load balancer using `ZERO_CHANGE_STREAMER_URI`.
+- Remove the [unsupported change-log flags](/docs/zero-cache-config#deprecated-flags).
 - Ensure `ZERO_LITESTREAM_BACKUP_URL` ends with `/`, for example `s3://acme-zero-backups/v1/`. All replication-managers should use the same folder URL.
 - Make sure your backup setup supports HA replication. HA backups require a [compatible Litestream v5 executable](/docs/zero-cache-config#litestream-v5-executable), which is included in the official Zero Docker image.
 - Allow local disk space for each manager's replica and change log, plus enough Postgres replication slots and WAL storage for managers that overlap during deployments.
-- Remove the [unsupported change-log flags](/docs/zero-cache-config#deprecated-flags) from your launch scripts.
+- Ensure your view-syncers connect to a replication-manager (or now a private load balancer) using `ZERO_CHANGE_STREAMER_URI`.
 
 To get failover, run at least two replication-managers, each with its own local replica storage. See [High Availability Replication](/docs/self-host#high-availability-replication) for the deployment requirements.
+
+**Once you successfully roll out 1.13, you can retire your Postgres change DB.**
 
 To keep a non-HA deployment, follow [Legacy Replication](/docs/self-host#legacy-replication). Litestream v0.3.x backups and restores are deprecated; to retain them, apply the [legacy backup configuration](/docs/self-host#keeping-legacy-backups-and-restores) before upgrading.
 

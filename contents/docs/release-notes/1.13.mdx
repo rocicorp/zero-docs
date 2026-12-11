@@ -43,10 +43,10 @@ _The 1.12 benchmark comparison used local Postgres for the change DB, which has 
   height={180}
   data={[
     {
-      name: 'p95 e2e latency',
+      name: "p95 e2e latency",
       previous: 778.9,
-      current: 619.5
-    }
+      current: 619.5,
+    },
   ]}
 />
 
@@ -83,7 +83,7 @@ Before upgrading a self-hosted deployment:
 - Ensure `ZERO_LITESTREAM_BACKUP_URL` ends with `/`, for example `s3://acme-zero-backups/v1/`. All replication-managers should use the same folder URL.
 - Make sure your backup setup supports HA replication. HA backups require a [compatible Litestream v5 executable](/docs/zero-cache-config#litestream-v5-executable), which is included in the official Zero Docker image.
 - Allow local disk space for each manager's replica and change log, plus enough Postgres replication slots and WAL storage for managers that overlap during deployments.
-- Ensure your view-syncers connect to a replication-manager (or now a private load balancer) using `ZERO_CHANGE_STREAMER_URI`.
+- Ensure your view-syncers connect to the replication-manager(s) using `ZERO_CHANGE_STREAMER_URI` (and optionally add a load balancer for HA configurations).
 
 To get failover, run at least two replication-managers, each with its own local replica storage. See [High Availability Replication](/docs/self-host#high-availability-replication) for the deployment requirements.
 

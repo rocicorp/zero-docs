@@ -286,7 +286,7 @@ Once you reach the limits of the single-node deployment, you can split zero-cach
   invert="light"
 />
 
-Here are equivalent multi-node configurations for the same topology on a few common deployment targets:
+Here are equivalent multi-node configurations for the same topology on a few common deployment targets. The `ws://` examples send the replication stream and shared secret in plaintext. See [Replication TLS](#replication-tls) to encrypt them.
 
 <CodeGroup
   labels={[
@@ -737,7 +737,7 @@ Likewise, during deploys, give `zero-cache`, `replication-manager`, and `view-sy
 The feature is enabled by default. To benefit from it:
 
 1. Run at least two replication-managers in separate failure domains, such as availability zones.
-2. Use the same upstream database, app ID, publications, change-streamer secret, and backup folder on all of them. Set [`ZERO_LITESTREAM_BACKUP_URL`](/docs/zero-cache-config#litestream-backup-url) to a folder URL ending in `/`, such as `s3://acme-zero-backups/v1/`. Each manager writes to its own subfolder. Without the trailing slash, backups are placed alongside `v1` rather than inside it.
+2. Use the same upstream database, app ID, publications, [replication epoch](/docs/zero-cache-config#upstream-pg-replication-epoch), change-streamer secret, and backup folder on all of them. Set [`ZERO_LITESTREAM_BACKUP_URL`](/docs/zero-cache-config#litestream-backup-url) to a folder URL ending in `/`, such as `s3://acme-zero-backups/v1/`. Each manager writes to its own subfolder. Without the trailing slash, backups are placed alongside `v1` rather than inside it.
 3. Give each manager its own local replica storage, with enough disk space for both the replica and its SQLite change log. Managers must not share writable SQLite files. The Kubernetes example uses a separate `emptyDir` per pod; the Compose example needs a separate volume for each manager.
 4. Set `ZERO_CHANGE_STREAMER_URI` on view-syncers to a private endpoint that routes to healthy managers. The load balancer must support WebSockets. Use `/` for readiness checks and `/keepalive` for liveness checks.
 5. Allow enough Postgres replication slots and WAL storage for all managers, including temporary replacements.
@@ -813,6 +813,28 @@ Also set [`ZERO_CHANGE_STREAMER_SECRET`](/docs/zero-cache-config#change-streamer
 
 The external load balancer for view-syncers must support websockets, and can use the health check at `/keepalive` to verify view-syncers are healthy. The replication-manager should also have a `/keepalive` health check, but that check should run through private infrastructure rather than a public load balancer.
 
+### Replication TLS
+
+In a multi-node deployment, use TLS to encrypt the replication stream and the shared secret as they travel between the replication-manager and view-syncers. Keep the shared secret configured: it authenticates the view-syncers. [Postgres TLS](/docs/connecting-to-postgres#tls) is configured separately.
+
+To serve TLS directly on each replication-manager, set both the [certificate chain](/docs/zero-cache-config#change-streamer-tls-cert) and its [private key](/docs/zero-cache-config#change-streamer-tls-key):
+
+```sh
+ZERO_CHANGE_STREAMER_TLS_CERT=/etc/zero/server-chain.pem
+ZERO_CHANGE_STREAMER_TLS_KEY=/etc/zero/server-key.pem
+```
+
+This switches the entire change-streamer port (default `4849`) to TLS 1.3. Switch readiness checks at `/` and liveness checks at `/keepalive` to HTTPS. Restart the replication-manager to rotate the certificate or key.
+
+On every view-syncer, use an `https://` or `wss://` URI whose hostname matches the server certificate. For a private CA, also supply its [CA certificate](/docs/zero-cache-config#change-streamer-tls-ca):
+
+```sh
+ZERO_CHANGE_STREAMER_URI=wss://replication.internal.example.com:4849/
+ZERO_CHANGE_STREAMER_TLS_CA=/etc/zero/private-ca.pem
+```
+
+If a private load balancer terminates TLS instead, it must support TLS 1.3 and WebSockets. Use its hostname and CA on the view-syncers. The connection from the load balancer to the replication-manager stays in plaintext unless you also enable TLS on that connection.
+
 ### Sticky Sessions
 
 View syncers are designed to be disposable, but since they keep hydrated query pipelines in memory, it's important to try to keep clients connected to the same instance.
@@ -844,20 +866,9 @@ For this reason, we recommend separating the two types of changes into different
 
 ### Client/Server Version Compatibility
 
-Servers are compatible with any client of same major version, and with clients one major version back.
+Deploy `zero-cache` before updating clients. On rollback, roll back clients first. A server accepts a range of sync protocol versions and rejects clients that use a newer protocol than it supports.
 
-For example, server `2.2.0` is compatible with:
-
-- Client `2.3.0` (same major version)
-- Client `2.1.0` (same major version)
-- Client `1.0.0` (previous major version)
-
-But server `2.2.0` is **not** compatible with:
-
-- Client `3.0.0` (next major version)
-- Client `0.1.0` (two major versions back)
-
-To upgrade Zero to a new major version, first deploy the new zero-cache, then the new frontend.
+Check the [release notes](/docs/release-notes) before choosing a rollback target. After `zero-cache` migrates an upstream shard, older servers may refuse to start against it.
 
 ### Configuration
 
@@ -905,4 +916,4 @@ To return an HA deployment to legacy replication with one manager:
 
 HA does not update the Postgres change log. With a usable V5 backup and replication slot, Zero can rebuild its state without a full resync—even into an empty change DB.
 
-Keep slot-per-replica enabled during rollback. On 1.11, enable it explicitly. Disabling it before rollback completes can skip changes without triggering a resync.
+Keep slot-per-replica enabled during rollback. Disabling it before rollback completes can skip changes without triggering a resync. Switching to legacy replication does not undo [server rollback restrictions](/docs/release-notes/1.14#server-rollback).

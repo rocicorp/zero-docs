@@ -251,4 +251,13 @@ Currently, Permissions can limit which tables and rows can be replicated to the 
 
 ## Schema changes
 
-All Postgres schema changes are supported. See [Schema Migrations](/docs/schema#schema-changes).
+See [Schema Migrations](/docs/schema#schema-changes) for how to roll out schema changes while clients are connected.
+
+### Concurrent Index Changes
+
+Before running `DROP INDEX CONCURRENTLY`, upgrade every Zero shard that has event triggers in the same Postgres database, including inactive shards. An older trigger can cause the command to fail even if it belongs to a different app. See the [release notes](/docs/release-notes/1.14#fixes) for the required upgrade.
+
+When planning a migration, account for two limitations:
+
+- Postgres stops enforcing uniqueness before a concurrent drop finishes. A duplicate inserted during that window can replace a row on the replica. Prevent duplicate writes until the drop finishes or use a regular `DROP INDEX`.
+- If a concurrent index change can't acquire Zero's schema lock and the transaction holding the lock rolls back, Zero may report the change only at the next schema change. A replica initialized in between can miss a subsequent standalone `DROP INDEX` of that index.

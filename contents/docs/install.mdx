@@ -4,6 +4,8 @@ title: Install Zero
 
 This guide shows how to add Zero to an existing TypeScript-based web app. For a concrete end-to-end walkthrough, build the music app in the [tutorial](/docs/tutorial).
 
+We recommend **Node.js 24 or 26** for development, CI, and running Zero on the server.
+
 ## Integrate Zero
 
 ### Set Up Your Database
@@ -247,6 +249,8 @@ declare module '@rocicorp/zero' {
 ### Set Up the Zero Client
 
 Zero has first-class support for React and SolidJS, and there is also a low-level API you can use in any TypeScript-based project. Choose the tab that most closely matches where your app creates its root layout or client instance.
+
+The SolidStart examples use Solid 1. For [Solid 2](/docs/solidjs#solid-2), import the provider and hooks from `@rocicorp/zero/solid2`.
 
 <CodeGroup
   labels={[

@@ -363,6 +363,18 @@ The hostname to verify and send as SNI when connecting to the CVR database. Use 
 flag: `--cvr-tls-servername`<br/>
 env: `ZERO_CVR_TLS_SERVERNAME`<br/>
 
+### DB Health Probe Interval (ms)
+
+How often `zero-cache` runs `SELECT 1` on a pooled connection for each [database role](/docs/otel#zerodb) it uses. The `zero.db.probes` metric reports the results even when your app is idle.
+
+The default interval of 45 seconds can keep one connection open per role per `zero-cache` instance. Keep the interval below the pool's 60-second idle timeout to avoid opening a new connection for each probe.
+
+Set the interval to `0` or a negative value to disable periodic probes. This does not disable [startup checks](/docs/self-host#database-checks-at-startup) or connection attempt metrics.
+
+flag: `--db-health-probe-interval-ms`<br/>
+env: `ZERO_DB_HEALTH_PROBE_INTERVAL_MS`<br/>
+default: `45000`
+
 ### DB TLS Verify
 
 Controls automatic certificate verification for the upstream, CVR, and legacy change databases:

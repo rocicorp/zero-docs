@@ -130,6 +130,24 @@ This callback is called before sending WebSocket messages that trigger API serve
 | `zero_server_startup_duration`        | Histogram     | s    | Time from starting `zero-cache` until it is ready                                     |
 | `zero_server_worker_startup_duration` | Histogram     | s    | Time from starting a worker until it is ready                                         |
 
+### zero.db
+
+| Metric                        | Type    | Unit | Description                                                              |
+| ----------------------------- | ------- | ---- | ------------------------------------------------------------------------ |
+| `zero_db_connection_attempts` | Counter |      | Completed attempts to open a Postgres connection (official Docker image) |
+| `zero_db_probes`              | Counter |      | Periodic `SELECT 1` queries on pooled connections, even when idle        |
+
+Both counters report `result` (`success` or `failure`) and `role`. The role identifies what the connection is used for, even when several roles share a database URL:
+
+- `upstream-replication`: reading from upstream Postgres.
+- `upstream-mutations`: writing to upstream Postgres when [CRUD mutations](/docs/zero-cache-config#enable-crud-mutations) are enabled.
+- `cvr`: storing client view records.
+- `change`: storing the change log with [legacy replication](/docs/self-host#legacy-replication).
+
+Failures also include a `code`, such as `ECONNREFUSED` or a Postgres error code. Unrecognized errors use `other`. For example, if probes succeed but new connections fail with `53300`, Postgres has reached its connection limit but existing connections still work.
+
+The OpenTelemetry names are `zero.db.connection_attempts` and `zero.db.probes`. A standard npm install reports only probes. See [database checks at startup](/docs/self-host#database-checks-at-startup) and [probe interval](/docs/zero-cache-config#db-health-probe-interval-ms).
+
 ### zero.replica
 
 | Metric                                                  | Type      | Unit  | Description                                                                                                  |

@@ -21,6 +21,7 @@ Zero 1.14 adds Solid 2 support and TLS between replication-managers and view-syn
 - [**Encrypted replication:**](/docs/self-host#replication-tls) Self-hosted deployments can now encrypt the replication stream and shared secret with TLS 1.3 directly on the replication-manager, without a proxy.
 - [**Replication epochs:**](/docs/debug/replication#rebuilding-from-postgres) You can use a date or deployment ID to tell replication-managers to rebuild from Postgres. Managers with the same label share the result of one initial sync.
 - [**CloudEvents:**](/docs/zero-cache-config#cloudevents-sink) You can now set the sink URL and extension attributes directly in `zero-cache` configuration. Existing settings that name environment variables still work.
+- [**Database health:**](/docs/otel#zerodb) New OpenTelemetry metrics show whether `zero-cache` can query Postgres even when your app is idle. The official Docker image also reports whether new connections succeed.
 
 ## Performance
 
@@ -102,9 +103,10 @@ We benchmarked the Zbugs schema on Postgres 18.7 with 10 published tables, 31 in
 - [Zero's Postgres event triggers could cause `DROP INDEX CONCURRENTLY` to fail.](https://github.com/rocicorp/mono/pull/6725) Upgrade **every shard** in the database, including inactive ones, before using it. See [concurrent index changes](/docs/postgres-support#concurrent-index-changes) for limitations. (thanks [@pawarren](https://github.com/pawarren)!)
 - [Deploying permissions could fail on Postgres installations that disable MD5.](https://github.com/rocicorp/mono/commit/3b8ad2785) Zero now uses SHA-256, so the first deployment after upgrading may report a change even if the permissions are identical.
 - [Zero could report successful CloudEvents delivery when the sink returned an error.](https://github.com/rocicorp/mono/commit/e8959dcfb) Return a `2xx` response within five seconds. Zero retries transient failures with the same event ID.
+- [Replication-managers could exit repeatedly if Postgres was unavailable at startup.](https://github.com/rocicorp/mono/commit/101f3f7a4) In the official Docker image, they now [retry the connection](/docs/self-host#database-checks-at-startup) and stay unready until it succeeds.
 - Zero now installs on Node.js 26 with strict engine checks. We [updated the SQLite bindings](https://github.com/rocicorp/mono/commit/37a1bacc2) and [removed the CloudEvents SDK](https://github.com/rocicorp/mono/commit/a427eedfc) and its dependency on `uuid@8`. `zero-cache` still sends CloudEvents over HTTP.
 - Fixed [a misleading warning at the start of initial sync](https://github.com/rocicorp/mono/commit/5d96506a4), [false gaps in Litestream backup validation](https://github.com/rocicorp/litestream/pull/49), and [incorrect Litestream log severity in Google Cloud](https://github.com/rocicorp/litestream/pull/50).
-- Updated [`ws` and the Docker image's Node.js runtime](https://github.com/rocicorp/mono/commit/25c6e18af) and [the bundled Litestream v5 binary](https://github.com/rocicorp/mono/commit/10ab56b86) to patched versions.
+- Updated [`ws` to 8.23.4](https://github.com/rocicorp/mono/commit/28556e5b5) and shipped patched versions of [Node.js](https://github.com/rocicorp/mono/commit/25c6e18af) and [Litestream v5](https://github.com/rocicorp/mono/commit/10ab56b86) in the Docker image.
 
 ## Breaking Changes
 

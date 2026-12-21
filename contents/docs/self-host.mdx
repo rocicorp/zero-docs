@@ -757,6 +757,14 @@ uses upstream Postgres as the source of truth. If the replica is missing or a
 litestream restore fails, the replication-manager will resync the replica from
 upstream on the next start.
 
+### Database Checks at Startup
+
+Before initializing a replica, the replication-manager opens a short-lived connection to upstream Postgres and, for [legacy replication](#legacy-replication), to the change DB.
+
+In the official Docker image, if a database refuses a connection or can't be reached, the manager stays unready and retries after 5, 10, 20, and 40 seconds, then every 60 seconds. Check the [connection failure code](/docs/otel#zerodb) or the `Initializing` replication status event. A wrong password, for example, will keep the manager waiting until you fix it.
+
+Startup retries require the patched postgres.js driver in the official image. A standard npm install exits on connection failure. Errors after the connection checks pass can still cause the manager to exit during initialization.
+
 ### Rebuilding Affected Replicas
 
 Some replication fixes require rebuilding affected replicas from Postgres. Rebuild an existing replica if it contains:

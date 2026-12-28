@@ -23,7 +23,7 @@ With high-availability replication or slot-per-replica enabled:
 4. Start one replication-manager and wait until it is ready. The new epoch makes it skip old backups and copy the published tables from Postgres.
 5. Start the remaining managers with the same epoch, then start the view-syncers. Check the affected rows and test an update and a delete.
 
-Keep the new epoch in your configuration for future restarts and replacements. Zero compares labels as exact strings: `1` and `01` are different epochs. Rebuilding reads all published data and resyncs clients, so allow for the database load and downtime.
+Keep the new epoch in your configuration for future restarts and replacements. Rebuilding reads all published data and resyncs clients, so allow for the database load and downtime.
 
 ## Inspecting
 

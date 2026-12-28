@@ -221,9 +221,32 @@ flag: `--change-streamer-startup-delay-ms`<br/>
 env: `ZERO_CHANGE_STREAMER_STARTUP_DELAY_MS`<br/>
 default: `15000`
 
+### Change Streamer TLS CA
+
+CA certificates that a view-syncer trusts for the [change-streamer URI](#change-streamer-uri), as a PEM file path or PEM text. Set this for an `https://` or `wss://` endpoint that uses a private CA. These certificates replace Node.js's default CAs for this connection. The certificate must match the hostname in the URI.
+
+flag: `--change-streamer-tls-ca`<br/>
+env: `ZERO_CHANGE_STREAMER_TLS_CA`<br/>
+
+### Change Streamer TLS Cert
+
+The replication-manager's certificate chain, as a PEM file path or PEM text. Set it together with the [private key](#change-streamer-tls-key) to serve the change-streamer port over TLS 1.3. Use HTTPS for health checks and restart the manager to rotate the certificate. See [Replication TLS](/docs/self-host#replication-tls).
+
+flag: `--change-streamer-tls-cert`<br/>
+env: `ZERO_CHANGE_STREAMER_TLS_CERT`<br/>
+
+### Change Streamer TLS Key
+
+The private key for the [change-streamer certificate](#change-streamer-tls-cert), as a PEM file path or PEM text. Set both on the replication-manager.
+
+flag: `--change-streamer-tls-key`<br/>
+env: `ZERO_CHANGE_STREAMER_TLS_KEY`<br/>
+
 ### Change Streamer URI
 
 The replication endpoint for a view-syncer. Set this on every view-syncer in a multi-node deployment. Use the replication-manager's URI, or a private load balancer that supports WebSockets and routes to healthy replication-managers. The default change-streamer port is 4849.
+
+Use `https://` or `wss://` for [TLS 1.3](/docs/self-host#replication-tls). With `http://` or `ws://`, the replication stream and shared secret travel in plaintext. Zero logs a warning for plaintext connections to non-loopback hosts.
 
 For deployment and discovery-mode migration guidance, see [High Availability Replication](/docs/self-host#high-availability-replication).
 
@@ -243,6 +266,45 @@ The hostname to verify and send as SNI when connecting to the legacy change data
 
 flag: `--change-tls-servername`<br/>
 env: `ZERO_CHANGE_TLS_SERVERNAME`<br/>
+
+### CloudEvents Sink
+
+The URL where `zero-cache` sends Zero events as CloudEvents over HTTP. Without a sink, Zero writes the events to its logs. To add attributes, set [extension overrides](#cloudevents-extension-overrides).
+
+```sh
+ZERO_CLOUD_EVENT_SINK=https://events.example.com/zero
+ZERO_CLOUD_EVENT_EXTENSION_OVERRIDES='{"extensions":{"region":"us-east-1"}}'
+```
+
+Zero sends each event as a binary-mode CloudEvent with the task ID as its source. To read the body, base64-decode it, decompress it with gzip, then parse the JSON.
+
+Return a `2xx` response within five seconds. Zero retries network failures, timeouts, and `408`, `429`, and `5xx` responses with exponential backoff, up to six attempts total. Other `4xx` responses are logged without retrying. Retries reuse the event ID, so your sink can use it to deduplicate deliveries.
+
+Set either this option or [CloudEvents Sink Env](#cloudevents-sink-env).
+
+flag: `--cloud-event-sink`<br/>
+env: `ZERO_CLOUD_EVENT_SINK`<br/>
+
+### CloudEvents Sink Env
+
+The name of an environment variable containing the [sink URL](#cloudevents-sink). For example, set `ZERO_CLOUD_EVENT_SINK_ENV=K_SINK` when Knative supplies the URL in `K_SINK`. Leave `ZERO_CLOUD_EVENT_SINK` unset.
+
+flag: `--cloud-event-sink-env`<br/>
+env: `ZERO_CLOUD_EVENT_SINK_ENV`<br/>
+
+### CloudEvents Extension Overrides
+
+A JSON object with an `extensions` field containing attributes to add or override on outgoing CloudEvents. Values can be strings, numbers, or booleans. See the [sink example](#cloudevents-sink). Set either this option or [CloudEvents Extension Overrides Env](#cloudevents-extension-overrides-env).
+
+flag: `--cloud-event-extension-overrides`<br/>
+env: `ZERO_CLOUD_EVENT_EXTENSION_OVERRIDES`<br/>
+
+### CloudEvents Extension Overrides Env
+
+The name of an environment variable containing [extension overrides](#cloudevents-extension-overrides) as JSON. For example, set `ZERO_CLOUD_EVENT_EXTENSION_OVERRIDES_ENV=K_CE_OVERRIDES` to use Knative's `K_CE_OVERRIDES`. Leave `ZERO_CLOUD_EVENT_EXTENSION_OVERRIDES` unset.
+
+flag: `--cloud-event-extension-overrides-env`<br/>
+env: `ZERO_CLOUD_EVENT_EXTENSION_OVERRIDES_ENV`<br/>
 
 ### CVR DB
 
@@ -279,9 +341,9 @@ default: `60`
 
 ### CVR Max Connections
 
-The maximum number of connections to open to the CVR database. This is divided evenly amongst sync workers.
+The maximum number of CVR database connections shared by the [sync workers](#number-of-sync-workers) on one `zero-cache` instance. Zero divides the limit evenly among workers. Allow at least one connection per worker or `zero-cache` will fail to start.
 
-Note that this number must allow for at least one connection per sync worker, or zero-cache will fail to start. See num-sync-workers.
+For each instance that runs sync workers, budget **up to two additional CVR connections** outside this limit. [Health probes](#db-health-probe-interval-ms) can keep one open even when the app is idle. A probe that runs during garbage collection can briefly use a second connection.
 
 flag: `--cvr-max-conns`<br/>
 env: `ZERO_CVR_MAX_CONNS`<br/>
@@ -300,6 +362,18 @@ The hostname to verify and send as SNI when connecting to the CVR database. Use 
 
 flag: `--cvr-tls-servername`<br/>
 env: `ZERO_CVR_TLS_SERVERNAME`<br/>
+
+### DB Health Probe Interval (ms)
+
+How often `zero-cache` runs `SELECT 1` on a pooled connection for each [database role](/docs/otel#zerodb) it uses. The `zero.db.probes` metric reports the results even when your app is idle.
+
+The default interval of 45 seconds can keep one connection open per role per `zero-cache` instance. The CVR probe shares a [separate pool with garbage collection](#cvr-max-connections). Keep the interval below the pool's 60-second idle timeout to avoid opening a new connection for each probe.
+
+Set the interval to `0` or a negative value to disable periodic probes. This does not disable [startup checks](/docs/self-host#database-checks-at-startup) or connection attempt metrics.
+
+flag: `--db-health-probe-interval-ms`<br/>
+env: `ZERO_DB_HEALTH_PROBE_INTERVAL_MS`<br/>
+default: `45000`
 
 ### DB TLS Verify
 
@@ -884,6 +958,16 @@ flag: `--upstream-pg-high-availability-replication`<br/>
 env: `ZERO_UPSTREAM_PG_HIGH_AVAILABILITY_REPLICATION`<br/>
 default: `true`
 
+### Upstream PG Replication Epoch
+
+A label that identifies which replicas a replication-manager can reuse. Managers with the same epoch coordinate so that only one needs to perform the initial sync. Use the same label on all managers and keep it across restarts and deployments.
+
+To [rebuild from Postgres](/docs/debug/replication#rebuilding-from-postgres), choose a new label, such as a date or deployment ID. Managers ignore replicas from other epochs. Labels are exact strings: `1` and `01` are different epochs.
+
+flag: `--upstream-pg-replication-epoch`<br/>
+env: `ZERO_UPSTREAM_PG_REPLICATION_EPOCH`<br/>
+default: `0`
+
 ### Upstream PG Replication Slot Failover
 
 For upstream PostgreSQL 17 and later, create replication slots with the `failover` parameter set to `true` to enable slot synchronization and failover. Additional Postgres-level configuration is required when enabling this option. This option has no effect for PostgreSQL versions before 17.
@@ -1120,23 +1204,29 @@ flag: `--litestream-restore-using-v5`<br/>
 env: `ZERO_LITESTREAM_RESTORE_USING_V5`<br/>
 default: `true`
 
-### Auth JWK
+### JWT Verification
 
-A public key in JWK format used to verify JWTs. Only one of jwk, jwksUrl and secret may be set.
+If you use `zero-cache` to verify JWTs, configure only one of [Auth JWK](#auth-jwk), [Auth JWKS URL](#auth-jwks-url), or [Auth Secret](#auth-secret).
+
+For a public key or key set, use a supported algorithm and key, such as ES256 with P-256 or EdDSA with Ed25519. The verifier does not support ES256K (secp256k1) or Ed448.
+
+#### Auth JWK
+
+A public key in JWK format used to verify JWTs.
 
 flag: `--auth-jwk`<br/>
 env: `ZERO_AUTH_JWK`<br/>
 
-### Auth JWKS URL
+#### Auth JWKS URL
 
-A URL that returns a JWK set used to verify JWTs. Only one of jwk, jwksUrl and secret may be set.
+A URL that returns a JWK set used to verify JWTs.
 
 flag: `--auth-jwks-url`<br/>
 env: `ZERO_AUTH_JWKS_URL`<br/>
 
-### Auth Secret
+#### Auth Secret
 
-A symmetric key used to verify JWTs. Only one of jwk, jwksUrl and secret may be set.
+A symmetric key used to verify JWTs.
 
 flag: `--auth-secret`<br/>
 env: `ZERO_AUTH_SECRET`<br/>

@@ -2,11 +2,35 @@
 title: SolidJS
 ---
 
-Zero has built-in support for Solid. Here’s what basic usage looks like:
+Zero supports Solid 1 and Solid 2. Use the entry point that matches your version of `solid-js` for both the provider and the hooks.
+
+## Solid 2
+
+Import the bindings from `@rocicorp/zero/solid2`:
+
+```tsx
+import {
+  ZeroProvider,
+  useQuery,
+  useZero,
+  useConnectionState
+} from '@rocicorp/zero/solid2'
+```
+
+The provider and hooks work like the Solid 1 examples below. `useZero()` and `useConnectionState()` return accessors. `useQuery()` takes a function that returns a query and gives you accessors for the data and query status.
+
+If you're upgrading from Solid 1, replace these deprecated helpers before switching imports:
+
+| Solid 1                                | Solid 2                                                                       |
+| -------------------------------------- | ----------------------------------------------------------------------------- |
+| `createZero`                           | Pass your options to `ZeroProvider`                                           |
+| `createUseZero`                        | Register your schema in `DefaultTypes` and call `useZero`                     |
+| `createQuery` and `CreateQueryOptions` | `useQuery` and `UseQueryOptions`                                              |
+| `useZeroOnline`                        | Read the [connection state](/docs/connection#usage) with `useConnectionState` |
 
 ## Setup
 
-Use the `ZeroProvider` component to setup Zero. It takes care of creating and destroying `Zero` instances reactively:
+The following examples use Solid 1. `ZeroProvider` creates and destroys `Zero` instances reactively:
 
 ```tsx
 import {ZeroProvider} from '@rocicorp/zero/solid'
@@ -64,6 +88,7 @@ Use `useQuery` to run queries:
 
 ```tsx
 import {useQuery} from '@rocicorp/zero/solid'
+import {For} from 'solid-js'
 import {queries} from 'queries.ts'
 
 function App() {
@@ -74,7 +99,7 @@ function App() {
   return (
     <For each={posts()}>
       {post => (
-        <div key={post.id}>
+        <div>
           {post.title} - ({post.comments.length} comments)
         </div>
       )}
@@ -102,6 +127,6 @@ function CompleteButton({issueID}: {issueID: string}) {
 
 ## Examples
 
-See the complete quickstart here:
+See the complete Solid 1 quickstart here:
 
 https://github.com/rocicorp/hello-zero-solid

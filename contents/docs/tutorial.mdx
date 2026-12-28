@@ -139,8 +139,7 @@ psql -d postgres -c "SHOW wal_level;"
   heading="Already using another Postgres provider?"
   slug="another-postgres-provider"
 >
-  See [Connecting to Postgres](/docs/connecting-to-postgres)
-  and make sure `wal_level` is `logical`.
+  See [Connecting to Postgres](/docs/connecting-to-postgres) and make sure `wal_level` is `logical`.
 </Note>
 
 Then, create some music-themed tables and seed them with data (this step uses `psql` if you don't already have it).
@@ -270,17 +269,11 @@ curl https://raw.githubusercontent.com/rocicorp/zero-music/1-install/packages/ze
   -o src/zero/schema.ts
 ```
 
-<Note
-  emoji="🧑‍💻"
-  heading="For a real app, use a generated schema"
->
-  This quickstart uses a premade `schema.ts` so you can stay
-  focused on how Zero works. In a real app, you would
-  usually generate `schema.ts` from your own Drizzle or
-  Prisma schema, or manually add it alongside your
-  application schema. See
-  [Installation](/docs/install#set-up-your-zero-schema) and
-  [Zero Schema](/docs/schema).
+<Note emoji="🧑‍💻" heading="For a real app, use a generated schema">
+  This quickstart uses a premade `schema.ts` so you can stay focused on how Zero works. In a real
+  app, you would usually generate `schema.ts` from your own Drizzle or Prisma schema, or manually
+  add it alongside your application schema. See
+  [Installation](/docs/install#set-up-your-zero-schema) and [Zero Schema](/docs/schema).
 </Note>
 
 ### Set Up the Zero Client
@@ -310,26 +303,22 @@ Zero has first-class support for React and SolidJS. There is also a low-level AP
 
 ```tsx
 // src/routes/__root.tsx
-import {ZeroProvider} from '@rocicorp/zero/react'
-import type {ZeroOptions} from '@rocicorp/zero'
-import {
-  HeadContent,
-  Scripts,
-  createRootRoute
-} from '@tanstack/react-router'
-import type {ReactNode} from 'react'
-import {schema} from '../zero/schema'
+import { ZeroProvider } from "@rocicorp/zero/react";
+import type { ZeroOptions } from "@rocicorp/zero";
+import { HeadContent, Scripts, createRootRoute } from "@tanstack/react-router";
+import type { ReactNode } from "react";
+import { schema } from "../zero/schema";
 
 const opts: ZeroOptions = {
-  cacheURL: 'http://localhost:4848',
-  schema
-}
+  cacheURL: "http://localhost:4848",
+  schema,
+};
 
 export const Route = createRootRoute({
-  shellComponent: RootDocument
-})
+  shellComponent: RootDocument,
+});
 
-function RootDocument({children}: {children: ReactNode}) {
+function RootDocument({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
       <head>
@@ -340,71 +329,63 @@ function RootDocument({children}: {children: ReactNode}) {
         <Scripts />
       </body>
     </html>
-  )
+  );
 }
 ```
 
 ```tsx
 // src/app/providers.tsx
-'use client'
+"use client";
 
-import {ZeroProvider} from '@rocicorp/zero/react'
-import type {ZeroOptions} from '@rocicorp/zero'
-import type {ReactNode} from 'react'
-import {schema} from '../zero/schema'
+import { ZeroProvider } from "@rocicorp/zero/react";
+import type { ZeroOptions } from "@rocicorp/zero";
+import type { ReactNode } from "react";
+import { schema } from "../zero/schema";
 
 const opts: ZeroOptions = {
-  cacheURL: 'http://localhost:4848',
-  schema
-}
+  cacheURL: "http://localhost:4848",
+  schema,
+};
 
-export function Providers({
-  children
-}: {
-  children: ReactNode
-}) {
-  return <ZeroProvider {...opts}>{children}</ZeroProvider>
+export function Providers({ children }: { children: ReactNode }) {
+  return <ZeroProvider {...opts}>{children}</ZeroProvider>;
 }
 
 // src/app/layout.tsx
-import type {ReactNode} from 'react'
-import {Providers} from './providers'
+import type { ReactNode } from "react";
+import { Providers } from "./providers";
 
-export default function RootLayout({
-  children
-}: {
-  children: ReactNode
-}) {
+export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
       <body>
         <Providers>{children}</Providers>
       </body>
     </html>
-  )
+  );
 }
 ```
 
 ```tsx
 // src/app.tsx
-import {MetaProvider, Title} from '@solidjs/meta'
-import {Router} from '@solidjs/router'
-import {FileRoutes} from '@solidjs/start/router'
-import {ZeroProvider} from '@rocicorp/zero/solid'
-import type {ZeroOptions} from '@rocicorp/zero'
-import {Suspense} from 'solid-js'
-import {schema} from './zero/schema'
+import { MetaProvider, Title } from "@solidjs/meta";
+import { Router } from "@solidjs/router";
+import { FileRoutes } from "@solidjs/start/router";
+import { ZeroProvider } from "@rocicorp/zero/solid";
+import type { ZeroOptions } from "@rocicorp/zero";
+import { Suspense } from "solid-js";
+import { schema } from "./zero/schema";
 
 const opts: ZeroOptions = {
-  cacheURL: 'http://localhost:4848',
-  schema
-}
+  cacheURL: "http://localhost:4848",
+  schema,
+};
 
 export default function App() {
   return (
     <ZeroProvider {...opts}>
       <Router
-        root={props => (
+        root={(props) => (
           <MetaProvider>
             <Title>Zero Music</Title>
             <Suspense>{props.children}</Suspense>
@@ -414,24 +395,24 @@ export default function App() {
         <FileRoutes />
       </Router>
     </ZeroProvider>
-  )
+  );
 }
 ```
 
 ```tsx
 // src/zero.ts
-import {Zero} from '@rocicorp/zero'
-import type {ZeroOptions} from '@rocicorp/zero'
-import {schema} from './zero/schema'
+import { Zero } from "@rocicorp/zero";
+import type { ZeroOptions } from "@rocicorp/zero";
+import { schema } from "./zero/schema";
 
 const opts: ZeroOptions = {
-  cacheURL: 'http://localhost:4848',
-  schema
-}
+  cacheURL: "http://localhost:4848",
+  schema,
+};
 
-const zero = new Zero(opts)
+const zero = new Zero(opts);
 
-export {zero}
+export { zero };
 ```
 
 </CodeGroup>
@@ -444,23 +425,21 @@ Let's add a way to sync albums by artist. In Zero, shared reads live in `queries
 
 ```tsx
 // src/zero/queries.ts
-import {defineQueries, defineQuery} from '@rocicorp/zero'
-import {z} from 'zod'
-import {zql} from './schema'
+import { defineQueries, defineQuery } from "@rocicorp/zero";
+import { z } from "zod";
+import { zql } from "./schema";
 
 export const queries = defineQueries({
   albums: {
-    byArtist: defineQuery(
-      z.object({artistId: z.string()}),
-      ({args: {artistId}}) =>
-        zql.albums
-          .where('artistId', artistId)
-          .orderBy('releaseYear', 'desc')
-          .limit(10)
-          .related('artist', q => q.one())
-    )
-  }
-})
+    byArtist: defineQuery(z.object({ artistId: z.string() }), ({ args: { artistId } }) =>
+      zql.albums
+        .where("artistId", artistId)
+        .orderBy("releaseYear", "desc")
+        .limit(10)
+        .related("artist", (q) => q.one()),
+    ),
+  },
+});
 ```
 
 These are defined using Zero Query Language (ZQL) - it allows you to build queries with filters, sorts, relationships, and more:
@@ -499,75 +478,75 @@ Instead, Zero sends the query name and arguments to the `query` endpoint on your
 
 ```ts
 // src/routes/api/query.ts
-import {createFileRoute} from '@tanstack/react-router'
-import {handleQueryRequest} from '@rocicorp/zero/server'
-import {mustGetQuery} from '@rocicorp/zero'
-import {queries} from '../../zero/queries'
-import {schema} from '../../zero/schema'
+import { createFileRoute } from "@tanstack/react-router";
+import { handleQueryRequest } from "@rocicorp/zero/server";
+import { mustGetQuery } from "@rocicorp/zero";
+import { queries } from "../../zero/queries";
+import { schema } from "../../zero/schema";
 
-export const Route = createFileRoute('/api/query')({
+export const Route = createFileRoute("/api/query")({
   server: {
     handlers: {
-      POST: async ({request}) => {
+      POST: async ({ request }) => {
         const result = await handleQueryRequest({
           handler: (name, args) => {
-            const query = mustGetQuery(queries, name)
-            return query.fn({args})
+            const query = mustGetQuery(queries, name);
+            return query.fn({ args });
           },
           schema,
           request,
-          userID: null
-        })
+          userID: null,
+        });
 
-        return Response.json(result)
-      }
-    }
-  }
-})
+        return Response.json(result);
+      },
+    },
+  },
+});
 ```
 
 ```ts
 // src/app/api/query/route.ts
-import {handleQueryRequest} from '@rocicorp/zero/server'
-import {mustGetQuery} from '@rocicorp/zero'
-import {queries} from '../../../zero/queries'
-import {schema} from '../../../zero/schema'
+import { handleQueryRequest } from "@rocicorp/zero/server";
+import { mustGetQuery } from "@rocicorp/zero";
+import { queries } from "../../../zero/queries";
+import { schema } from "../../../zero/schema";
 
 export async function POST(request: Request) {
   const result = await handleQueryRequest({
     handler: (name, args) => {
-      const query = mustGetQuery(queries, name)
-      return query.fn({args})
+      const query = mustGetQuery(queries, name);
+      return query.fn({ args });
     },
     schema,
     request,
-    userID: null
-  })
+    userID: null,
+  });
 
-  return Response.json(result)
+  return Response.json(result);
 }
 ```
 
 ```ts
 // src/routes/api/query.ts
-import type {APIEvent} from '@solidjs/start/server'
-import {handleQueryRequest} from '@rocicorp/zero/server'
-import {mustGetQuery} from '@rocicorp/zero'
-import {queries} from '../../zero/queries'
-import {schema} from '../../zero/schema'
+import type { APIEvent } from "@solidjs/start/server";
+import { handleQueryRequest } from "@rocicorp/zero/server";
+import { mustGetQuery } from "@rocicorp/zero";
+import { queries } from "../../zero/queries";
+import { schema } from "../../zero/schema";
 
 export async function POST(event: APIEvent) {
   const result = await handleQueryRequest({
     handler: (name, args) => {
-      const query = mustGetQuery(queries, name)
-      return query.fn({args})
+      const query = mustGetQuery(queries, name);
+      return query.fn({ args });
     },
     schema,
     request: event.request,
-    userID: null
-  })
+    userID: null,
+  });
 
-  return Response.json(result)
+  return Response.json(result);
 }
 ```
 
@@ -654,88 +633,78 @@ Use the seeded data to fetch albums for The Beatles under `artist_1`.
 
 ```tsx
 // src/routes/index.tsx
-import {createFileRoute} from '@tanstack/react-router'
-import {useQuery} from '@rocicorp/zero/react'
-import {queries} from '../zero/queries'
+import { createFileRoute } from "@tanstack/react-router";
+import { useQuery } from "@rocicorp/zero/react";
+import { queries } from "../zero/queries";
 
-export const Route = createFileRoute('/')({
-  component: Home
-})
+export const Route = createFileRoute("/")({
+  component: Home,
+});
 
 function Home() {
-  const [albums] = useQuery(
-    queries.albums.byArtist({artistId: 'artist_1'})
-  )
+  const [albums] = useQuery(queries.albums.byArtist({ artistId: "artist_1" }));
 
   return (
     <main>
       <ul>
-        {albums.map(album => (
+        {albums.map((album) => (
           <li key={album.id}>{album.title}</li>
         ))}
       </ul>
     </main>
-  )
+  );
 }
 ```
 
 ```tsx
 // src/app/page.tsx
-'use client'
+"use client";
 
-import {useQuery} from '@rocicorp/zero/react'
-import {queries} from '../zero/queries'
+import { useQuery } from "@rocicorp/zero/react";
+import { queries } from "../zero/queries";
 
 export default function Page() {
-  const [albums] = useQuery(
-    queries.albums.byArtist({artistId: 'artist_1'})
-  )
+  const [albums] = useQuery(queries.albums.byArtist({ artistId: "artist_1" }));
 
   return (
     <main>
       <ul>
-        {albums.map(album => (
+        {albums.map((album) => (
           <li key={album.id}>{album.title}</li>
         ))}
       </ul>
     </main>
-  )
+  );
 }
 ```
 
 ```tsx
 // src/routes/index.tsx
-import {For} from 'solid-js'
-import {useQuery} from '@rocicorp/zero/solid'
-import {queries} from '../zero/queries'
+import { For } from "solid-js";
+import { useQuery } from "@rocicorp/zero/solid";
+import { queries } from "../zero/queries";
 
 export default function Home() {
-  const [albums] = useQuery(() =>
-    queries.albums.byArtist({artistId: 'artist_1'})
-  )
+  const [albums] = useQuery(() => queries.albums.byArtist({ artistId: "artist_1" }));
 
   return (
     <main>
       <ul>
-        <For each={albums()}>
-          {album => <li>{album.title}</li>}
-        </For>
+        <For each={albums()}>{(album) => <li>{album.title}</li>}</For>
       </ul>
     </main>
-  )
+  );
 }
 ```
 
 ```tsx
 // src/albums.ts
-import {zero} from './zero'
-import {queries} from './zero/queries'
+import { zero } from "./zero";
+import { queries } from "./zero/queries";
 
-const albums = await zero.run(
-  queries.albums.byArtist({artistId: 'artist_1'})
-)
+const albums = await zero.run(queries.albums.byArtist({ artistId: "artist_1" }));
 
-console.log('albums', albums)
+console.log("albums", albums);
 ```
 
 </CodeGroup>
@@ -759,8 +728,8 @@ Now let's add a write path that inserts a new album:
 
 ```tsx
 // src/zero/mutators.ts
-import {defineMutators, defineMutator} from '@rocicorp/zero'
-import {z} from 'zod'
+import { defineMutators, defineMutator } from "@rocicorp/zero";
+import { z } from "zod";
 
 export const mutators = defineMutators({
   albums: {
@@ -769,17 +738,17 @@ export const mutators = defineMutators({
         id: z.string(),
         artistId: z.string(),
         title: z.string(),
-        releaseYear: z.number()
+        releaseYear: z.number(),
       }),
-      async ({args, tx}) => {
+      async ({ args, tx }) => {
         await tx.mutate.albums.insert({
           ...args,
-          createdAt: Date.now()
-        })
-      }
-    )
-  }
-})
+          createdAt: Date.now(),
+        });
+      },
+    ),
+  },
+});
 ```
 
 You can use the [CRUD-style API](/docs/mutators#writing-data) with `tx.mutate.<table>.<method>()` to write data. You can also use `tx.run(zql.<table>.<method>)` to run queries within your mutator.
@@ -809,54 +778,54 @@ Register the mutators where you create the Zero client:
 
 ```tsx {3,9}
 // src/routes/__root.tsx
-import type {ZeroOptions} from '@rocicorp/zero'
-import {mutators} from '../zero/mutators'
-import {schema} from '../zero/schema'
+import type { ZeroOptions } from "@rocicorp/zero";
+import { mutators } from "../zero/mutators";
+import { schema } from "../zero/schema";
 
 const opts: ZeroOptions = {
-  cacheURL: 'http://localhost:4848',
+  cacheURL: "http://localhost:4848",
   schema,
-  mutators
-}
+  mutators,
+};
 ```
 
 ```tsx {3,9}
 // src/app/providers.tsx
-import type {ZeroOptions} from '@rocicorp/zero'
-import {mutators} from '../zero/mutators'
-import {schema} from '../zero/schema'
+import type { ZeroOptions } from "@rocicorp/zero";
+import { mutators } from "../zero/mutators";
+import { schema } from "../zero/schema";
 
 const opts: ZeroOptions = {
-  cacheURL: 'http://localhost:4848',
+  cacheURL: "http://localhost:4848",
   schema,
-  mutators
-}
+  mutators,
+};
 ```
 
 ```tsx {3,9}
 // src/app.tsx
-import type {ZeroOptions} from '@rocicorp/zero'
-import {mutators} from './zero/mutators'
-import {schema} from './zero/schema'
+import type { ZeroOptions } from "@rocicorp/zero";
+import { mutators } from "./zero/mutators";
+import { schema } from "./zero/schema";
 
 const opts: ZeroOptions = {
-  cacheURL: 'http://localhost:4848',
+  cacheURL: "http://localhost:4848",
   schema,
-  mutators
-}
+  mutators,
+};
 ```
 
 ```tsx {3,9}
 // src/zero.ts
-import type {ZeroOptions} from '@rocicorp/zero'
-import {mutators} from './zero/mutators'
-import {schema} from './zero/schema'
+import type { ZeroOptions } from "@rocicorp/zero";
+import { mutators } from "./zero/mutators";
+import { schema } from "./zero/schema";
 
 const opts: ZeroOptions = {
-  cacheURL: 'http://localhost:4848',
+  cacheURL: "http://localhost:4848",
   schema,
-  mutators
-}
+  mutators,
+};
 ```
 
 </CodeGroup>
@@ -866,33 +835,32 @@ const opts: ZeroOptions = {
 Zero requires a `mutate` endpoint that runs on your server and connects directly to Postgres.
 
 <Note emoji="🧑‍💻" heading="Why connect to Postgres?">
-  Mutations are written directly to Postgres and replicated
-  to the client. Your other code that writes to the same
-  tables will also sync instantly to the client.
+  Mutations are written directly to Postgres and replicated to the client. Your other code that
+  writes to the same tables will also sync instantly to the client.
 </Note>
 
 First, create a `dbProvider` with `node-postgres`:
 
 ```ts
 // src/zero/db-provider.ts
-import {zeroNodePg} from '@rocicorp/zero/server/adapters/pg'
-import {Pool} from 'pg'
-import {schema} from './schema'
+import { zeroNodePg } from "@rocicorp/zero/server/adapters/pg";
+import { Pool } from "pg";
+import { schema } from "./schema";
 
-const connectionString = process.env.ZERO_UPSTREAM_DB
+const connectionString = process.env.ZERO_UPSTREAM_DB;
 if (!connectionString) {
-  throw new Error('ZERO_UPSTREAM_DB is not set')
+  throw new Error("ZERO_UPSTREAM_DB is not set");
 }
 
 const pool = new Pool({
-  connectionString
-})
-export const dbProvider = zeroNodePg(schema, pool)
+  connectionString,
+});
+export const dbProvider = zeroNodePg(schema, pool);
 
 // Register global types for mutators on the server
-declare module '@rocicorp/zero' {
+declare module "@rocicorp/zero" {
   interface DefaultTypes {
-    dbProvider: typeof dbProvider
+    dbProvider: typeof dbProvider;
   }
 }
 ```
@@ -918,78 +886,78 @@ Add the mutate endpoint itself:
 
 ```ts
 // src/routes/api/mutate.ts
-import {createFileRoute} from '@tanstack/react-router'
-import {handleMutateRequest} from '@rocicorp/zero/server'
-import {mustGetMutator} from '@rocicorp/zero'
-import {mutators} from '../../zero/mutators'
-import {dbProvider} from '../../zero/db-provider'
+import { createFileRoute } from "@tanstack/react-router";
+import { handleMutateRequest } from "@rocicorp/zero/server";
+import { mustGetMutator } from "@rocicorp/zero";
+import { mutators } from "../../zero/mutators";
+import { dbProvider } from "../../zero/db-provider";
 
-export const Route = createFileRoute('/api/mutate')({
+export const Route = createFileRoute("/api/mutate")({
   server: {
     handlers: {
-      POST: async ({request}) => {
+      POST: async ({ request }) => {
         const result = await handleMutateRequest({
           dbProvider,
-          handler: transact =>
+          handler: (transact) =>
             transact((tx, name, args) => {
-              const mutator = mustGetMutator(mutators, name)
-              return mutator.fn({args, tx})
+              const mutator = mustGetMutator(mutators, name);
+              return mutator.fn({ args, tx });
             }),
           request,
-          userID: null
-        })
+          userID: null,
+        });
 
-        return Response.json(result)
-      }
-    }
-  }
-})
+        return Response.json(result);
+      },
+    },
+  },
+});
 ```
 
 ```ts
 // src/app/api/mutate/route.ts
-import {handleMutateRequest} from '@rocicorp/zero/server'
-import {mustGetMutator} from '@rocicorp/zero'
-import {mutators} from '../../../zero/mutators'
-import {dbProvider} from '../../../zero/db-provider'
+import { handleMutateRequest } from "@rocicorp/zero/server";
+import { mustGetMutator } from "@rocicorp/zero";
+import { mutators } from "../../../zero/mutators";
+import { dbProvider } from "../../../zero/db-provider";
 
 export async function POST(request: Request) {
   const result = await handleMutateRequest({
     dbProvider,
-    handler: transact =>
+    handler: (transact) =>
       transact((tx, name, args) => {
-        const mutator = mustGetMutator(mutators, name)
-        return mutator.fn({args, tx})
+        const mutator = mustGetMutator(mutators, name);
+        return mutator.fn({ args, tx });
       }),
     request,
-    userID: null
-  })
+    userID: null,
+  });
 
-  return Response.json(result)
+  return Response.json(result);
 }
 ```
 
 ```ts
 // src/routes/api/mutate.ts
-import type {APIEvent} from '@solidjs/start/server'
-import {handleMutateRequest} from '@rocicorp/zero/server'
-import {mustGetMutator} from '@rocicorp/zero'
-import {mutators} from '../../zero/mutators'
-import {dbProvider} from '../../zero/db-provider'
+import type { APIEvent } from "@solidjs/start/server";
+import { handleMutateRequest } from "@rocicorp/zero/server";
+import { mustGetMutator } from "@rocicorp/zero";
+import { mutators } from "../../zero/mutators";
+import { dbProvider } from "../../zero/db-provider";
 
 export async function POST(event: APIEvent) {
   const result = await handleMutateRequest({
     dbProvider,
-    handler: transact =>
+    handler: (transact) =>
       transact((tx, name, args) => {
-        const mutator = mustGetMutator(mutators, name)
-        return mutator.fn({args, tx})
+        const mutator = mustGetMutator(mutators, name);
+        return mutator.fn({ args, tx });
       }),
     request: event.request,
-    userID: null
-  })
+    userID: null,
+  });
 
-  return Response.json(result)
+  return Response.json(result);
 }
 ```
 
@@ -1100,143 +1068,133 @@ Now add a button to create an album:
 
 ```tsx {3-4,12,17-26,30}
 // src/routes/index.tsx
-import {createFileRoute} from '@tanstack/react-router'
-import {useQuery, useZero} from '@rocicorp/zero/react'
-import {mutators} from '../zero/mutators'
-import {queries} from '../zero/queries'
+import { createFileRoute } from "@tanstack/react-router";
+import { useQuery, useZero } from "@rocicorp/zero/react";
+import { mutators } from "../zero/mutators";
+import { queries } from "../zero/queries";
 
-export const Route = createFileRoute('/')({
-  component: Home
-})
+export const Route = createFileRoute("/")({
+  component: Home,
+});
 
 function Home() {
-  const zero = useZero()
-  const [albums] = useQuery(
-    queries.albums.byArtist({artistId: 'artist_1'})
-  )
+  const zero = useZero();
+  const [albums] = useQuery(queries.albums.byArtist({ artistId: "artist_1" }));
 
   const onClick = () => {
     zero.mutate(
       mutators.albums.create({
         id: crypto.randomUUID(),
-        artistId: 'artist_1',
-        title: 'Please Please Me',
-        releaseYear: 1963
-      })
-    )
-  }
+        artistId: "artist_1",
+        title: "Please Please Me",
+        releaseYear: 1963,
+      }),
+    );
+  };
 
   return (
     <main>
       <button onClick={onClick}>Create Album</button>
       <ul>
-        {albums.map(album => (
+        {albums.map((album) => (
           <li key={album.id}>{album.title}</li>
         ))}
       </ul>
     </main>
-  )
+  );
 }
 ```
 
 ```tsx {4-5,9,14-23,27}
 // src/app/page.tsx
-'use client'
+"use client";
 
-import {useQuery, useZero} from '@rocicorp/zero/react'
-import {mutators} from '../zero/mutators'
-import {queries} from '../zero/queries'
+import { useQuery, useZero } from "@rocicorp/zero/react";
+import { mutators } from "../zero/mutators";
+import { queries } from "../zero/queries";
 
 export default function Page() {
-  const zero = useZero()
-  const [albums] = useQuery(
-    queries.albums.byArtist({artistId: 'artist_1'})
-  )
+  const zero = useZero();
+  const [albums] = useQuery(queries.albums.byArtist({ artistId: "artist_1" }));
 
   const onClick = () => {
     zero.mutate(
       mutators.albums.create({
         id: crypto.randomUUID(),
-        artistId: 'artist_1',
-        title: 'Please Please Me',
-        releaseYear: 1963
-      })
-    )
-  }
+        artistId: "artist_1",
+        title: "Please Please Me",
+        releaseYear: 1963,
+      }),
+    );
+  };
 
   return (
     <main>
       <button onClick={onClick}>Create Album</button>
       <ul>
-        {albums.map(album => (
+        {albums.map((album) => (
           <li key={album.id}>{album.title}</li>
         ))}
       </ul>
     </main>
-  )
+  );
 }
 ```
 
 ```tsx {3-4,8,13-22,26}
 // src/routes/index.tsx
-import {For} from 'solid-js'
-import {useQuery, useZero} from '@rocicorp/zero/solid'
-import {mutators} from '../zero/mutators'
-import {queries} from '../zero/queries'
+import { For } from "solid-js";
+import { useQuery, useZero } from "@rocicorp/zero/solid";
+import { mutators } from "../zero/mutators";
+import { queries } from "../zero/queries";
 
 export default function Home() {
-  const zero = useZero()
-  const [albums] = useQuery(() =>
-    queries.albums.byArtist({artistId: 'artist_1'})
-  )
+  const zero = useZero();
+  const [albums] = useQuery(() => queries.albums.byArtist({ artistId: "artist_1" }));
 
   const onClick = () => {
     zero().mutate(
       mutators.albums.create({
         id: crypto.randomUUID(),
-        artistId: 'artist_1',
-        title: 'Please Please Me',
-        releaseYear: 1963
-      })
-    )
-  }
+        artistId: "artist_1",
+        title: "Please Please Me",
+        releaseYear: 1963,
+      }),
+    );
+  };
 
   return (
     <main>
       <button onClick={onClick}>Create Album</button>
       <ul>
-        <For each={albums()}>
-          {album => <li>{album.title}</li>}
-        </For>
+        <For each={albums()}>{(album) => <li>{album.title}</li>}</For>
       </ul>
     </main>
-  )
+  );
 }
 ```
 
 ```tsx {3,6-13}
 // src/albums.ts
-import {zero} from './zero'
-import {mutators} from './zero/mutators'
-import {queries} from './zero/queries'
+import { zero } from "./zero";
+import { mutators } from "./zero/mutators";
+import { queries } from "./zero/queries";
 
 const client = await zero.mutate(
   mutators.albums.create({
     id: crypto.randomUUID(),
-    artistId: 'artist_1',
-    title: 'Please Please Me',
-    releaseYear: 1963
-  })
-).client
+    artistId: "artist_1",
+    title: "Please Please Me",
+    releaseYear: 1963,
+  }),
+).client;
 
-const albums = await zero.run(
-  queries.albums.byArtist({artistId: 'artist_1'})
-)
+const albums = await zero.run(queries.albums.byArtist({ artistId: "artist_1" }));
 
 console.log(
-  'albums',
-  albums.map(album => album.title)
-)
+  "albums",
+  albums.map((album) => album.title),
+);
 ```
 
 </CodeGroup>

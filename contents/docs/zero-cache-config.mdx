@@ -341,9 +341,9 @@ default: `60`
 
 ### CVR Max Connections
 
-The maximum number of connections to open to the CVR database. This is divided evenly amongst sync workers.
+The maximum number of CVR database connections shared by the [sync workers](#number-of-sync-workers) on one `zero-cache` instance. Zero divides the limit evenly among workers. Allow at least one connection per worker or `zero-cache` will fail to start.
 
-Note that this number must allow for at least one connection per sync worker, or zero-cache will fail to start. See num-sync-workers.
+For each instance that runs sync workers, budget **up to two additional CVR connections** outside this limit. [Health probes](#db-health-probe-interval-ms) can keep one open even when the app is idle. A probe that runs during garbage collection can briefly use a second connection.
 
 flag: `--cvr-max-conns`<br/>
 env: `ZERO_CVR_MAX_CONNS`<br/>
@@ -367,7 +367,7 @@ env: `ZERO_CVR_TLS_SERVERNAME`<br/>
 
 How often `zero-cache` runs `SELECT 1` on a pooled connection for each [database role](/docs/otel#zerodb) it uses. The `zero.db.probes` metric reports the results even when your app is idle.
 
-The default interval of 45 seconds can keep one connection open per role per `zero-cache` instance. Keep the interval below the pool's 60-second idle timeout to avoid opening a new connection for each probe.
+The default interval of 45 seconds can keep one connection open per role per `zero-cache` instance. The CVR probe shares a [separate pool with garbage collection](#cvr-max-connections). Keep the interval below the pool's 60-second idle timeout to avoid opening a new connection for each probe.
 
 Set the interval to `0` or a negative value to disable periodic probes. This does not disable [startup checks](/docs/self-host#database-checks-at-startup) or connection attempt metrics.
 

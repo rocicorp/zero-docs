@@ -1,11 +1,11 @@
 ---
 title: Zero 1.14
-description: Solid 2 and Encrypted Replication
+description: Post-Quantum Cryptography and Solid 2
 ---
 
 ## Installation
 
-Use Node.js 24 or 26. If you're upgrading, review the [breaking changes](#breaking-changes) first.
+Use Node.js 24 or 26:
 
 ```bash
 npm install @rocicorp/zero@1.14
@@ -13,15 +13,21 @@ npm install @rocicorp/zero@1.14
 
 ## Overview
 
-Zero 1.14 adds Solid 2 support and TLS between replication-managers and view-syncers. It also speeds up edits in large Solid 1 lists and reduces the time Zero adds to Postgres schema changes.
+Zero 1.14 adds support for post-quantum cryptography and Solid 2. It also speeds up edits in large Solid 1 lists and reduces overhead for Postgres schema changes.
+
+## Post-Quantum Cryptography
+
+In December 2026, [NIST urged organizations to accelerate their transition to post-quantum cryptography](https://www.nist.gov/pqc/nist-statement-implications-recent-research-cryptographic-security).
+Our audit of Zero's cryptography led to two changes:
+
+- [**Encrypted replication:**](/docs/self-host#replication-tls) Self-hosted deployments can now use TLS 1.3 to encrypt traffic between replication-managers and view-syncers without a separate proxy. When both endpoints support it, they can negotiate hybrid post-quantum key exchange (`X25519MLKEM768`). If you already use a TLS-terminating proxy for replication, ensure it supports TLS 1.3 before upgrading.
+- [**Post-quantum signatures:**](/docs/zero-cache-config#jwt-verification) If your identity provider signs JWTs with `ML-DSA-65`, `zero-cache` can now verify them with the provider's public key. On Node.js 24, this requires version 24.7 or later.
 
 ## Features
 
-- [**Solid 2:**](/docs/solidjs#solid-2) Import `ZeroProvider`, `useQuery`, `useZero`, and `useConnectionState` from `@rocicorp/zero/solid2`. Solid 1 apps can keep using `@rocicorp/zero/solid`.
-- [**Encrypted replication:**](/docs/self-host#replication-tls) Self-hosted deployments can now encrypt the replication stream and shared secret with TLS 1.3 directly on the replication-manager, without a proxy.
-- [**Replication epochs:**](/docs/debug/replication#rebuilding-from-postgres) You can use a date or deployment ID to tell replication-managers to rebuild from Postgres. Managers with the same label share the result of one initial sync.
-- [**CloudEvents:**](/docs/zero-cache-config#cloudevents-sink) You can now set the sink URL and extension attributes directly in `zero-cache` configuration. Existing settings that name environment variables still work.
-- [**Database health:**](/docs/otel#zerodb) New OpenTelemetry metrics show whether `zero-cache` can query Postgres even when your app is idle. The official Docker image also reports whether new connections succeed.
+- [**Solid 2:**](/docs/solidjs#solid-2) Zero now supports Solid 2 with the same reactive query and mutation APIs as Solid 1. Import the bindings from `@rocicorp/zero/solid2`. Existing Solid 1 apps can keep using `@rocicorp/zero/solid`.
+- [**Database health monitoring:**](/docs/otel#zerodb) New OpenTelemetry metrics help you detect Postgres connectivity issues even when your app is idle. The official Docker image also reports successes and failures when opening new connections.
+- [**CloudEvents configuration:**](/docs/zero-cache-config#cloudevents-sink) You can now configure the destination URL and custom event attributes directly in `zero-cache`. Existing configurations continue to work.
 
 ## Performance
 
@@ -31,7 +37,7 @@ When you edit a row, Zero no longer walks the entire Solid 1 query result to upd
 
 We benchmarked an issue list that displayed the creator and labels for each issue. We kept 40 rows mounted and measured from the start of a local optimistic edit through Chromium's paint step. In the reorder cases, the edit also changed the issue's modification time, moving it to the top.
 
-**Renaming an issue was about 1.4x faster with 50 results and 5.6x faster with 3,000 results.** With 3,000 results, renaming an issue and moving it to the top of the list was about 3x faster.
+**Renaming an issue was about 1.4x faster with 50 results and 5.6x faster with 3,000 results.**
 
 <BenchmarkComparisonChart
   title="Solid 1 Issue Edit to Browser Paint"
@@ -70,7 +76,7 @@ We benchmarked an issue list that displayed the creator and labels for each issu
 
 When you change your schema, Zero's event triggers check which tables and indexes to replicate. Zero now spends less time [finding indexes](https://github.com/rocicorp/mono/pull/6745) and [checking their column types](https://github.com/rocicorp/mono/pull/6746). (thanks [@eoincmoore](https://github.com/eoincmoore)!)
 
-We benchmarked the Zbugs schema on Postgres 18.7 with 10 published tables, 31 indexes, and 20,000 issues. **Adding a nullable column to the issue table was about 2.5x faster and building a four-column index was about 1.5x faster.** Both measurements include the time to commit the statement.
+We benchmarked the zbugs schema with 20k issues - **adding a nullable column to the issue table was about 2.5x faster and building a four-column index was about 1.5x faster.**
 
 <BenchmarkComparisonChart
   title="Time to Change the Issue Table"
@@ -98,12 +104,14 @@ We benchmarked the Zbugs schema on Postgres 18.7 with 10 published tables, 31 in
 ## Fixes
 
 - [Messages sent immediately after connecting could be lost, leaving mutations unconfirmed.](https://github.com/rocicorp/mono/commit/5f93e8092)
-- [A sleeping tab could fail to reconnect if another tab had cleaned up its client state.](https://github.com/rocicorp/mono/commit/27a55bbfc) Zero now calls `onClientStateNotFound`, which reloads the page by default.
+- [A sleeping tab could fail to reconnect if another tab had cleaned up its client state.](https://github.com/rocicorp/mono/commit/27a55bbfc) Zero now calls [`onClientStateNotFound`](/docs/connection#disconnected) in this case.
+- [Fixed a memory leak in `zero-cache` when clients reconnected after Zero had purged their sync state due to inactivity.](https://github.com/rocicorp/mono/commit/faab83799)
 - [In Solid 1, a late response from a previous query could overwrite the current query's status.](https://github.com/rocicorp/mono/commit/214c37d2f)
 - [Zero's Postgres event triggers could cause `DROP INDEX CONCURRENTLY` to fail.](https://github.com/rocicorp/mono/pull/6725) Upgrade **every shard** in the database, including inactive ones, before using it. See [concurrent index changes](/docs/postgres-support#concurrent-index-changes) for limitations. (thanks [@pawarren](https://github.com/pawarren)!)
 - [Deploying permissions could fail on Postgres installations that disable MD5.](https://github.com/rocicorp/mono/commit/3b8ad2785) Zero now uses SHA-256, so the first deployment after upgrading may report a change even if the permissions are identical.
 - [Zero could report successful CloudEvents delivery when the sink returned an error.](https://github.com/rocicorp/mono/commit/e8959dcfb) Return a `2xx` response within five seconds. Zero retries transient failures with the same event ID.
 - [Replication-managers could exit repeatedly if Postgres was unavailable at startup.](https://github.com/rocicorp/mono/commit/101f3f7a4) In the official Docker image, they now [retry the connection](/docs/self-host#database-checks-at-startup) and stay unready until it succeeds.
+- [View-syncers now log `CONNECTION_CLOSED` as a warning when Postgres or a proxy drops a connection.](https://github.com/rocicorp/mono/commit/1f03b91c2) The client reconnects automatically.
 - Zero now installs on Node.js 26 with strict engine checks. We [updated the SQLite bindings](https://github.com/rocicorp/mono/commit/37a1bacc2) and [removed the CloudEvents SDK](https://github.com/rocicorp/mono/commit/a427eedfc) and its dependency on `uuid@8`. `zero-cache` still sends CloudEvents over HTTP.
 - Fixed [a misleading warning at the start of initial sync](https://github.com/rocicorp/mono/commit/5d96506a4), [false gaps in Litestream backup validation](https://github.com/rocicorp/litestream/pull/49), and [incorrect Litestream log severity in Google Cloud](https://github.com/rocicorp/litestream/pull/50).
 - Updated [`ws` to 8.23.4](https://github.com/rocicorp/mono/commit/28556e5b5) and shipped patched versions of [Node.js](https://github.com/rocicorp/mono/commit/25c6e18af) and [Litestream v5](https://github.com/rocicorp/mono/commit/10ab56b86) in the Docker image.
@@ -112,18 +120,8 @@ We benchmarked the Zbugs schema on Postgres 18.7 with 10 published tables, 31 in
 
 ### Node.js
 
-Zero now requires Node.js 24.x or 26 and later. If you use Node.js 22, 23, or 25, update your development machines, CI, and servers before upgrading Zero. The official Docker image includes Node.js 24.
-
-### Legacy JWT Verification
-
-If `zero-cache` [verifies JWTs](/docs/zero-cache-config#jwt-verification) using `ZERO_AUTH_JWK` or `ZERO_AUTH_JWKS_URL`, it no longer accepts ES256K (secp256k1) or Ed448 signatures. Switch your issuer and verification keys to a supported alternative such as ES256 (P-256) or EdDSA with Ed25519. Reissue affected tokens or let them expire before upgrading `zero-cache`.
-
-### TLS for Replication
-
-Encrypted connections from view-syncers to the change-streamer now require TLS 1.3. If a proxy or load balancer terminates TLS, enable TLS 1.3 there before upgrading view-syncers. Plaintext connections still work. This requirement is separate from [Postgres TLS](/docs/connecting-to-postgres#tls).
+Zero now requires Node.js 24.x or 26 and later. The official Docker image includes a patched version of Node.js 24 with support for post-quantum signatures.
 
 ### Server Rollback
 
-Once Zero 1.14 creates or upgrades an upstream shard, **`zero-cache` versions before 1.13.0 cannot start against it**. Keep 1.13.0 or later available for rollback.
-
-Follow the [rolling update order](/docs/self-host#rolling-updates): upgrade `zero-cache` before clients and roll clients back first. Keep the same replication epoch during the upgrade. Zero compares labels exactly, so changing `1` to `01` can trigger a full resync.
+If you're running `zero-cache` 1.12 or earlier, we recommend upgrading to 1.13 first and verifying your deployment before moving to 1.14. Once 1.14 creates or upgrades an upstream shard, **the oldest supported rollback target is `zero-cache` 1.13.0**.
